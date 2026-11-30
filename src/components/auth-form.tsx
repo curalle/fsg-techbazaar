@@ -86,7 +86,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           )}
         </p>
       </div>
-      {mode === "login" && (process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_SHOW_DEMO_LOGINS === "true") && (
+      {mode === "login" && process.env.NEXT_PUBLIC_SHOW_DEMO_LOGINS !== "false" && (
         <div className="mt-4 rounded-2xl border border-dashed border-slate-300 p-4 text-xs text-slate-500">
           <p className="mb-2 font-semibold text-slate-700">Demo accounts (password: <code>password123</code>)</p>
           <div className="flex flex-wrap gap-2">

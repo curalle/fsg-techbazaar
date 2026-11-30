@@ -1,10 +1,11 @@
 import type { MetadataRoute } from "next";
+import { BASE_URL } from "@/lib/url";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  const base = BASE_URL;
   const products = await prisma.product.findMany({ where: { status: "ACTIVE" }, select: { slug: true, updatedAt: true } });
   return [
     { url: base, changeFrequency: "daily", priority: 1 },
