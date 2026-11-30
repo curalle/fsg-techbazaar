@@ -1,0 +1,230 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  SELLER
+  ADMIN
+}
+
+enum SellerStatus {
+  PENDING
+  APPROVED
+  SUSPENDED
+  REJECTED
+}
+
+enum ProductStatus {
+  DRAFT
+  PENDING
+  ACTIVE
+  REJECTED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+  REFUNDED
+}
+
+enum FulfillmentStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PayoutStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+model User {
+  id           String         @id @default(cuid())
+  name         String
+  email        String         @unique
+  passwordHash String
+  role         Role           @default(CUSTOMER)
+  createdAt    DateTime       @default(now())
+  seller       Seller?
+  orders       Order[]
+  reviews      Review[]
+  wishlist     WishlistItem[]
+}
+
+model Seller {
+  id              String       @id @default(cuid())
+  userId          String       @unique
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeName       String
+  slug            String       @unique
+  description     String?
+  logo            String?
+  phone           String?
+  status          SellerStatus @default(PENDING)
+  stripeAccountId String?      @unique
+  payoutsEnabled  Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  products        Product[]
+  orderItems      OrderItem[]
+  payouts         Payout[]
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  icon        String
+  description String?
+  products    Product[]
+}
+
+model Product {
+  id             String           @id @default(cuid())
+  sellerId       String
+  seller         Seller           @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  categoryId     String
+  category       Category         @relation(fields: [categoryId], references: [id])
+  title          String
+  slug           String           @unique
+  description    String
+  brand          String
+  price          Int // minor units (sen / cents)
+  compareAtPrice Int?
+  images         String[]
+  specs          Json             @default("{}")
+  stock          Int              @default(0)
+  rating         Float            @default(0)
+  reviewCount    Int              @default(0)
+  soldCount      Int              @default(0)
+  status         ProductStatus    @default(PENDING)
+  featured       Boolean          @default(false)
+  dealEndsAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  variants       ProductVariant[]
+  reviews        Review[]
+  orderItems     OrderItem[]
+  wishlistedBy   WishlistItem[]
+
+  @@index([status, categoryId])
+  @@index([sellerId])
+}
+
+model ProductVariant {
+  id         String      @id @default(cuid())
+  productId  String
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name       String
+  sku        String?
+  price      Int?
+  stock      Int         @default(0)
+  orderItems OrderItem[]
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+
+  @@unique([productId, userId])
+}
+
+model WishlistItem {
+  userId    String
+  productId String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, productId])
+}
+
+model Order {
+  id                    String      @id @default(cuid())
+  number                Int         @unique @default(autoincrement())
+  userId                String?
+  user                  User?       @relation(fields: [userId], references: [id])
+  email                 String
+  status                OrderStatus @default(PENDING)
+  currency              String
+  subtotal              Int
+  shipping              Int         @default(0)
+  total                 Int
+  commissionRate        Float
+  stripeSessionId       String?     @unique
+  stripePaymentIntentId String?
+  shippingName          String?
+  shippingAddress       Json?
+  paidAt                DateTime?
+  createdAt             DateTime    @default(now())
+  items                 OrderItem[]
+  payouts               Payout[]
+}
+
+model OrderItem {
+  id                String            @id @default(cuid())
+  orderId           String
+  order             Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId         String
+  product           Product           @relation(fields: [productId], references: [id])
+  variantId         String?
+  variant           ProductVariant?   @relation(fields: [variantId], references: [id])
+  sellerId          String
+  seller            Seller            @relation(fields: [sellerId], references: [id])
+  title             String
+  variantName       String?
+  image             String?
+  unitPrice         Int
+  quantity          Int
+  commission        Int
+  sellerEarning     Int
+  fulfillmentStatus FulfillmentStatus @default(PENDING)
+  trackingNumber    String?
+  carrier           String?
+  shippedAt         DateTime?
+  deliveredAt       DateTime?
+
+  @@index([sellerId, fulfillmentStatus])
+}
+
+model Payout {
+  id               String       @id @default(cuid())
+  sellerId         String
+  seller           Seller       @relation(fields: [sellerId], references: [id])
+  orderId          String?
+  order            Order?       @relation(fields: [orderId], references: [id])
+  amount           Int
+  currency         String
+  status           PayoutStatus @default(PENDING)
+  stripeTransferId String?
+  note             String?
+  createdAt        DateTime     @default(now())
+}
+
+model PlatformSetting {
+  id             String @id @default("default")
+  commissionRate Float  @default(0.1)
+  shippingFlat   Int    @default(1000)
+  freeShippingAt Int    @default(20000)
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
