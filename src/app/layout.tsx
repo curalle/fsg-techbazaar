@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "@/components/providers";
+import { BASE_URL } from "@/lib/url";
 
-const url = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+const url = BASE_URL;
 
 export const metadata: Metadata = {
   metadataBase: new URL(url),
