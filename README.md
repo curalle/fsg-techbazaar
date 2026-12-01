@@ -1,10 +1,22 @@
 # FSG TechBazaar
 
-A multi-vendor electronics marketplace: customer storefront, a separate seller dashboard, an admin panel, and Stripe payments with automatic seller payouts through Stripe Connect.
+The FSG student marketplace: students buy and sell innovative products (tech, skincare, household, food and more), book student services by appointment, find SiswaRunner riders, earn as Siswapreneurs with their own referral code, and talk on the student board. It has a separate seller dashboard, an admin panel, and Stripe payments with automatic seller payouts through Stripe Connect.
 
 **Stack:** Next.js 15 (App Router) · TypeScript · Tailwind CSS · PostgreSQL + Prisma · NextAuth · Stripe Checkout + Connect · Recharts · Zod
 
 ## Features
+
+### Student marketplace
+- **Categories:** Tech Products, Skincare & Beauty, Household, Food & Drinks, Fashion, Books & Stationery, Handmade & Crafts, and Services
+- **Sellers post their own listings**, which wait for admin approval before they appear. Editing the title, description, photos or category of a live listing sends it back for review; price, stock and postage edits stay live.
+- **Postage per product:** each seller sets the postage for each item. A cart is charged once per seller (the highest postage among that seller's items). Items can also allow **free campus pickup**.
+- **Photo upload** from the phone (Vercel Blob), or paste image links
+- **Services with appointments** (`/services`): providers set session length, location and weekly hours; students pick a free slot and request a booking; providers confirm, decline or complete it. Services are paid at the appointment.
+- **SiswaRunner** (`/siswarunner`): directory of admin-approved student riders with photo, area, vehicle, rates, availability, and WhatsApp/call buttons (contact details only for signed-in students)
+- **Siswapreneur** (`/siswapreneur`): students get a unique code, share product links (`/r/CODE?to=/products/...`) or let friends type the code at checkout, and earn the commission % each seller sets. The commission comes out of the seller's share; admins record bank payouts.
+- **Vouchers** (admin): cash or postage vouchers, fixed RM or %, cap, minimum spend, start/end dates, total and per-student limits. Vouchers are funded by the platform.
+- **Student board** (`/board`): ads, discussions, events, lost & found, with replies; official notices are admin-only and pinned
+- **Faculty info** (`/faculties`): programmes, office hours, contacts, notices and posts per faculty, managed by the admin
 
 ### Storefront
 - Landing page with hero, category grid, flash deals with a live countdown, trending products, new arrivals, top stores, trust badges and a newsletter signup
@@ -35,7 +47,8 @@ A multi-vendor electronics marketplace: customer storefront, a separate seller d
 - Moderate products (approve, reject, feature on the homepage)
 - All orders with commission per order
 - Payouts: retry through Stripe or mark as paid manually
-- Commission rate, flat shipping fee and free-shipping threshold
+- Listing approvals, vouchers, Siswapreneur payouts, SiswaRunner approvals, board moderation (pin, remove, restore) and faculty pages
+- Platform commission rate
 
 ### Security
 - Role-based access (customer, seller, admin) enforced in middleware **and** on every server page and action
@@ -69,7 +82,7 @@ Fill in `.env`:
 ### 3. Database and demo data
 ```bash
 npm run db:push    # create tables
-npm run db:seed    # 34 products, 5 sellers, 90 orders, reviews (resets data)
+npm run db:seed    # student stores, products, services, riders, faculties, board posts, orders (resets data)
 ```
 
 Demo logins (password `password123`):
@@ -77,7 +90,11 @@ Demo logins (password `password123`):
 | Role | Email |
 | --- | --- |
 | Customer | `customer@fsg.test` |
-| Seller (Gadget Hub KL) | `seller@fsg.test` |
+| Seller (tech store) | `seller@fsg.test` |
+| Seller (skincare) | `glow@fsg.test` |
+| Service provider (tutor) | `tutor@fsg.test` |
+| Siswapreneur | `siswa1@fsg.test` (code `JASON10`) |
+| SiswaRunner rider | `rider1@fsg.test` |
 | Admin | `admin@fsg.test` |
 | Seller awaiting approval | `newseller@fsg.test` |
 
@@ -101,8 +118,11 @@ Pay with the test card `4242 4242 4242 4242`, any future expiry and any CVC.
 ## Deploying to Vercel
 1. Push this repo to GitHub and import it in Vercel.
 2. Add a Postgres database (Neon via Vercel → Storage) and set `NEXTAUTH_SECRET` and `ADMIN_EMAILS` (your email) in Vercel → Settings → Environment Variables. The first deploy creates the tables and loads the demo catalogue automatically.
-3. Sign up on the live site with the email in `ADMIN_EMAILS`; that account becomes the admin. The seeded demo accounts can't sign in on a live site unless you set `NEXT_PUBLIC_SHOW_DEMO_LOGINS=true`.
-4. In Stripe → Developers → Webhooks, add `https://YOUR-DOMAIN/api/webhooks/stripe` with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `account.updated`, `charge.refunded`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
+3. Optional, for photo upload: in Vercel → Storage, create a **Blob** store and connect it to the project. This adds `BLOB_READ_WRITE_TOKEN`; redeploy. Without it, sellers paste image links instead.
+4. Sign up on the live site with the email in `ADMIN_EMAILS`; that account becomes the admin. The seeded demo accounts can't sign in on a live site unless you set `NEXT_PUBLIC_SHOW_DEMO_LOGINS=true`.
+5. In Stripe → Developers → Webhooks, add `https://YOUR-DOMAIN/api/webhooks/stripe` with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `account.updated`, `charge.refunded`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
+
+Each deploy runs `prisma db push`, then `prisma/seed.ts --if-empty` and `prisma/sync.ts`. The sync step is safe to repeat: it moves products from the old electronics categories into Tech Products and adds the student categories and demo content (stores, services, riders, faculties, vouchers, posts) if they are missing. Set `SKIP_DEMO_CONTENT=true` to add only the categories.
 
 ## Adding a Malaysian gateway (FPX, Billplz, ToyyibPay)
 Stripe already supports FPX for MYR accounts: turn it on under Settings → Payment methods and it appears in Checkout automatically. Async payments are handled by the `async_payment_succeeded` webhook.

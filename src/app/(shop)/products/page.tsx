@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { SlidersHorizontal } from "lucide-react";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { cardSelect, publicProduct, savedIds } from "@/lib/queries";
 import { ProductCard } from "@/components/product-card";
@@ -24,14 +25,15 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const q = one(sp.q);
   const cat = one(sp.category);
   const category = cat ? await prisma.category.findUnique({ where: { slug: cat } }) : null;
-  const title = q ? `Search results for "${q}"` : category ? `${category.name}` : "Shop all electronics";
-  return { title, description: category?.description ?? "Browse genuine electronics from verified sellers on FSG TechBazaar.", alternates: { canonical: cat ? `/products?category=${cat}` : "/products" } };
+  const title = q ? `Search results for "${q}"` : category ? `${category.name}` : "Shop student products";
+  return { title, description: category?.description ?? "Browse products made and sold by FSG students on FSG TechBazaar.", alternates: { canonical: cat ? `/products?category=${cat}` : "/products" } };
 }
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const q = one(sp.q)?.trim();
   const category = one(sp.category);
+  if (category === "services") redirect("/services");
   const store = one(sp.store);
   const brands = many(sp.brand);
   const min = Number(one(sp.min)) || undefined;
@@ -63,7 +65,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const [products, total, categories, brandRows, saved, storeRow] = await Promise.all([
     prisma.product.findMany({ where, orderBy: SORTS[sort].orderBy, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE, select: cardSelect }),
     prisma.product.count({ where }),
-    prisma.category.findMany({ orderBy: { name: "asc" } }),
+    prisma.category.findMany({ where: { slug: { not: "services" } }, orderBy: { name: "asc" } }),
     prisma.product.groupBy({ by: ["brand"], where: { ...publicProduct, ...(category && { category: { slug: category } }) }, _count: true, orderBy: { brand: "asc" } }),
     savedIds(),
     store ? prisma.seller.findUnique({ where: { slug: store } }) : null,
@@ -164,7 +166,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
             <Link
               key={key}
               href={qs({ sort: key, page: undefined })}
-              className={`rounded-full px-3 py-1.5 text-sm font-medium ${sort === key ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300"}`}
+              className={`chip ${sort === key ? "chip-active" : ""}`}
             >
               {s.label}
             </Link>

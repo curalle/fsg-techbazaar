@@ -41,8 +41,10 @@ export function OrderDetail({ order }: { order: Order & { items: OrderItem[] } }
       </ul>
       <div className="grid gap-6 border-t border-slate-100 px-6 py-5 text-sm sm:grid-cols-2">
         <div>
-          <p className="font-semibold">Shipping to</p>
-          {addr ? (
+          <p className="font-semibold">{order.deliveryMethod === "PICKUP" ? "Campus pickup" : "Shipping to"}</p>
+          {order.deliveryMethod === "PICKUP" ? (
+            <p className="mt-1 text-slate-600">The seller will contact you to arrange a meet-up on campus.</p>
+          ) : addr ? (
             <p className="mt-1 text-slate-600">
               {order.shippingName}<br />
               {[addr.line1, addr.line2].filter(Boolean).join(", ")}<br />
@@ -54,7 +56,9 @@ export function OrderDetail({ order }: { order: Order & { items: OrderItem[] } }
         </div>
         <dl className="space-y-1">
           <div className="flex justify-between"><dt className="text-slate-500">Subtotal</dt><dd>{formatMoney(order.subtotal, order.currency)}</dd></div>
-          <div className="flex justify-between"><dt className="text-slate-500">Shipping</dt><dd>{order.shipping ? formatMoney(order.shipping, order.currency) : "Free"}</dd></div>
+          <div className="flex justify-between"><dt className="text-slate-500">{order.deliveryMethod === "PICKUP" ? "Pickup" : "Postage"}</dt><dd>{order.shipping ? formatMoney(order.shipping, order.currency) : "Free"}</dd></div>
+          {order.shippingDiscount > 0 && <div className="flex justify-between text-emerald-700"><dt>Postage voucher</dt><dd>−{formatMoney(order.shippingDiscount, order.currency)}</dd></div>}
+          {order.discount > 0 && <div className="flex justify-between text-emerald-700"><dt>Voucher</dt><dd>−{formatMoney(order.discount, order.currency)}</dd></div>}
           <div className="flex justify-between font-semibold"><dt>Total</dt><dd>{formatMoney(order.total, order.currency)}</dd></div>
         </dl>
       </div>

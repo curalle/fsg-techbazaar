@@ -33,7 +33,7 @@ export default async function SellerOrders({ searchParams }: { searchParams: Pro
       <div className="flex flex-wrap gap-2">
         {TABS.map((t) => (
           <Link key={t.key} href={`/seller/orders?status=${t.key}`}
-            className={`rounded-full px-3 py-1.5 text-sm font-medium ${tab === t.key ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>
+            className={`chip ${tab === t.key ? "chip-active" : ""}`}>
             {t.label}{t.key !== "ALL" && <span className="ml-1.5 opacity-70">{countOf(t.key)}</span>}
           </Link>
         ))}
@@ -56,17 +56,34 @@ export default async function SellerOrders({ searchParams }: { searchParams: Pro
                   </div>
                   <p className="mt-1 text-sm">{i.title}{i.variantName && ` · ${i.variantName}`} × {i.quantity}</p>
                   <p className="mt-1 text-xs text-slate-500">
+                    {i.order.deliveryMethod === "PICKUP" ? (
+                      <span className="badge mr-1 bg-violet-100 text-violet-800">Campus pickup</span>
+                    ) : (
+                      <span className="badge mr-1 bg-sky-100 text-sky-800">Postage</span>
+                    )}
                     {i.order.shippingName ?? i.order.email}
-                    {addr && ` · ${[addr.line1, addr.city, addr.state, addr.postal_code].filter(Boolean).join(", ")}`}
+                    {addr && i.order.deliveryMethod !== "PICKUP" && ` · ${[addr.line1, addr.city, addr.state, addr.postal_code].filter(Boolean).join(", ")}`}
                   </p>
                   {i.trackingNumber && <p className="mt-1 text-xs text-slate-600">Tracking: {i.carrier} {i.trackingNumber}</p>}
                 </div>
                 <div className="text-right text-sm">
                   <p className="font-semibold">{formatMoney(i.sellerEarning)}</p>
-                  <p className="text-xs text-slate-500">of {formatMoney(i.unitPrice * i.quantity)} (−{formatMoney(i.commission)} fee)</p>
+                  <p className="text-xs text-slate-500">
+                    {formatMoney(i.unitPrice * i.quantity)} − {formatMoney(i.commission)} fee
+                    {i.affiliateCommission > 0 && <> − {formatMoney(i.affiliateCommission)} Siswapreneur</>}
+                    {i.shippingShare > 0 && <> + {formatMoney(i.shippingShare)} postage</>}
+                  </p>
                 </div>
               </div>
-              {i.order.status === "PAID" && i.fulfillmentStatus === "PAID" && (
+              {i.order.status === "PAID" && i.fulfillmentStatus === "PAID" && i.order.deliveryMethod === "PICKUP" && (
+                <form action={updateFulfillment} className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                  <input type="hidden" name="itemId" value={i.id} />
+                  <input type="hidden" name="action" value="deliver" />
+                  <p className="text-sm text-slate-600">Arrange a meet-up on campus with the buyer ({i.order.email}).</p>
+                  <button className="btn-primary">Mark as collected</button>
+                </form>
+              )}
+              {i.order.status === "PAID" && i.fulfillmentStatus === "PAID" && i.order.deliveryMethod !== "PICKUP" && (
                 <form action={updateFulfillment} className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-[1fr_1.5fr_auto]">
                   <input type="hidden" name="itemId" value={i.id} />
                   <input type="hidden" name="action" value="ship" />

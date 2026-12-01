@@ -37,7 +37,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       return;
     }
     // Full navigation so server components and the session provider pick up the new cookie.
-    window.location.assign(callbackUrl.startsWith("/") ? callbackUrl : "/");
+    window.location.assign(/^\/(?![/\\])/.test(callbackUrl) ? callbackUrl : "/");
   }
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });

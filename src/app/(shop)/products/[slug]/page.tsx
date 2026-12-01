@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { BadgeCheck, RotateCcw, ShieldCheck, Store, Truck } from "lucide-react";
+import { notFound, permanentRedirect } from "next/navigation";
+import { BadgeCheck, MapPin, ShieldCheck, Store, Truck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { cardSelect, publicProduct, savedIds } from "@/lib/queries";
@@ -13,6 +13,7 @@ import { ProductCard } from "@/components/product-card";
 import { ReviewForm } from "@/components/review-form";
 import { WishlistButton } from "@/components/wishlist-button";
 import { Countdown } from "@/components/countdown";
+import { ShareButton } from "@/components/share-button";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -41,8 +42,13 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 export default async function ProductPage({ params }: Params) {
-  const p = await load((await params).slug);
-  if (!p) notFound();
+  const { slug } = await params;
+  const p = await load(slug);
+  if (!p) {
+    const service = await prisma.product.findFirst({ where: { slug, type: "SERVICE" }, select: { slug: true } });
+    if (service) permanentRedirect(`/services/${service.slug}`);
+    notFound();
+  }
 
   const [session, related, saved] = await Promise.all([
     getSession(),
@@ -57,6 +63,7 @@ export default async function ProductPage({ params }: Params) {
       })
     ).map((o) => o.order.userId),
   );
+  const affiliate = session?.user ? await prisma.affiliate.findUnique({ where: { userId: session.user.id } }) : null;
   const myReview = session?.user ? p.reviews.find((r) => r.userId === session.user.id) : undefined;
   const specs = Object.entries((p.specs ?? {}) as Record<string, string>);
   const dist = [5, 4, 3, 2, 1].map((n) => ({ n, c: p.reviews.filter((r) => r.rating === n).length }));
@@ -118,10 +125,13 @@ export default async function ProductPage({ params }: Params) {
           />
 
           <ul className="mt-6 grid gap-3 rounded-2xl bg-slate-100/70 p-4 text-sm sm:grid-cols-3">
-            <li className="flex items-center gap-2"><Truck className="h-4 w-4 text-brand-600" /> Ships in 1–2 days</li>
-            <li className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-brand-600" /> Buyer protection</li>
-            <li className="flex items-center gap-2"><RotateCcw className="h-4 w-4 text-brand-600" /> 7-day returns</li>
+            <li className="flex items-center gap-2"><Truck className="h-4 w-4 shrink-0 text-brand-600" /> {p.shippingFee ? `Postage ${formatMoney(p.shippingFee)}` : "Free postage"}</li>
+            <li className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0 text-brand-600" /> {p.pickupAvailable ? "Free campus pickup" : "Delivery only"}</li>
+            <li className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 shrink-0 text-brand-600" /> Secure Stripe payment</li>
           </ul>
+          {affiliate?.status === "ACTIVE" && p.affiliateRate > 0 && session?.user.id !== p.seller.userId && (
+            <div className="mt-4"><ShareButton code={affiliate.code} path={`/products/${p.slug}`} rate={p.affiliateRate} /></div>
+          )}
 
           <div className="card mt-6 flex items-center gap-4 p-4">
             <span className="grid h-12 w-12 place-items-center rounded-xl bg-slate-900 text-lg font-bold text-white">{p.seller.storeName.slice(0, 1)}</span>

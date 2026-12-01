@@ -20,6 +20,11 @@ export interface CreateCheckoutInput {
   email?: string;
   lines: CheckoutLine[];
   shippingAmount: number;
+  /** Voucher discount on the items, minor units. */
+  discountAmount?: number;
+  discountLabel?: string;
+  /** Ask for a shipping address (false for campus pickup). */
+  collectAddress?: boolean;
 }
 
 export interface CreateCheckoutResult {

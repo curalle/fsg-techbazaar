@@ -5,6 +5,9 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getGateway } from "@/lib/payments";
+import { affiliateBalance } from "@/lib/affiliate";
+import { slugify } from "@/lib/format";
+import type { FormState } from "@/components/forms/action-form";
 
 const admin = () => requireUser(["ADMIN"], "/admin");
 
@@ -30,8 +33,6 @@ export async function moderateProduct(form: FormData) {
 
 const settingsSchema = z.object({
   commissionPercent: z.coerce.number().min(0).max(50),
-  shippingFlat: z.coerce.number().min(0).max(1000),
-  freeShippingAt: z.coerce.number().min(0).max(100000),
 });
 
 export async function updateSettings(_: { error: string; ok?: boolean }, form: FormData) {
@@ -39,7 +40,7 @@ export async function updateSettings(_: { error: string; ok?: boolean }, form: F
   const parsed = settingsSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
-  const data = { commissionRate: d.commissionPercent / 100, shippingFlat: Math.round(d.shippingFlat * 100), freeShippingAt: Math.round(d.freeShippingAt * 100) };
+  const data = { commissionRate: d.commissionPercent / 100 };
   await prisma.platformSetting.upsert({ where: { id: "default" }, update: data, create: { id: "default", ...data } });
   revalidatePath("/admin/settings");
   return { error: "", ok: true };
@@ -72,4 +73,149 @@ export async function settlePayout(form: FormData) {
     }
   }
   revalidatePath("/admin/payouts");
+}
+
+/* ---------- SiswaRunner, Siswapreneur ---------- */
+
+export async function setRiderStatus(form: FormData) {
+  await admin();
+  const { id, status } = z.object({ id: z.string(), status: z.enum(["APPROVED", "SUSPENDED", "PENDING"]) }).parse(Object.fromEntries(form));
+  await prisma.rider.update({ where: { id }, data: { status } });
+  revalidatePath("/admin", "layout");
+  revalidatePath("/siswarunner");
+}
+
+export async function setAffiliateStatus(form: FormData) {
+  await admin();
+  const { id, status } = z.object({ id: z.string(), status: z.enum(["ACTIVE", "SUSPENDED"]) }).parse(Object.fromEntries(form));
+  await prisma.affiliate.update({ where: { id }, data: { status } });
+  revalidatePath("/admin/affiliates");
+}
+
+/** Records a bank transfer the admin made to a Siswapreneur. */
+export async function payAffiliate(_: FormState, form: FormData): Promise<FormState> {
+  await admin();
+  const parsed = z.object({ id: z.string(), amount: z.coerce.number().positive("Enter an amount"), note: z.string().trim().max(200).optional() }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const amount = Math.round(parsed.data.amount * 100);
+  const { balance } = await affiliateBalance(parsed.data.id);
+  if (amount > balance) return { error: `That's more than the balance of RM${(balance / 100).toFixed(2)}.` };
+  await prisma.affiliatePayout.create({ data: { affiliateId: parsed.data.id, amount, note: parsed.data.note || null } });
+  revalidatePath("/admin/affiliates");
+  return { error: "", ok: true, message: "Payout recorded." };
+}
+
+/* ---------- Vouchers ---------- */
+
+const optionalDate = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]).optional();
+const voucherSchema = z
+  .object({
+    id: z.string().optional(),
+    code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3,20}$/, "Codes are 3 to 20 letters or numbers"),
+    description: z.string().trim().max(200).optional(),
+    type: z.enum(["CASH", "SHIPPING"]),
+    kind: z.enum(["FIXED", "PERCENT"]),
+    value: z.coerce.number().positive("Enter the discount value"),
+    maxDiscount: z.union([z.literal(""), z.coerce.number().min(0)]).optional(),
+    minSpend: z.union([z.literal(""), z.coerce.number().min(0)]).optional(),
+    usageLimit: z.union([z.literal(""), z.coerce.number().int().min(1)]).optional(),
+    perUserLimit: z.coerce.number().int().min(1).max(100).default(1),
+    startsAt: optionalDate,
+    expiresAt: optionalDate,
+    active: z.string().optional(),
+  })
+  .refine((v) => v.kind === "FIXED" || v.value <= 100, { message: "A percentage can't be more than 100", path: ["value"] });
+
+const sen = (v: number | "" | undefined) => (v === "" || v === undefined ? null : Math.round(v * 100));
+// Dates are typed in Malaysia time: a voucher starts at 00:00 and ends at 23:59 that day.
+const myDate = (d: string | undefined, end = false) => (d ? new Date(`${d}T${end ? "23:59:59" : "00:00:00"}+08:00`) : null);
+
+export async function saveVoucher(_: FormState, form: FormData): Promise<FormState> {
+  await admin();
+  const parsed = voucherSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const data = {
+    code: d.code,
+    description: d.description || null,
+    type: d.type,
+    kind: d.kind,
+    value: d.kind === "PERCENT" ? Math.round(d.value) : Math.round(d.value * 100),
+    maxDiscount: d.kind === "PERCENT" ? sen(d.maxDiscount) : null,
+    minSpend: sen(d.minSpend) ?? 0,
+    usageLimit: d.usageLimit === "" || d.usageLimit === undefined ? null : d.usageLimit,
+    perUserLimit: d.perUserLimit,
+    startsAt: myDate(d.startsAt || undefined),
+    expiresAt: myDate(d.expiresAt || undefined, true),
+    active: d.active === "on",
+  };
+  const clash = await prisma.voucher.findUnique({ where: { code: data.code } });
+  if (clash && clash.id !== d.id) return { error: `${data.code} already exists.` };
+  if (d.id) await prisma.voucher.update({ where: { id: d.id }, data });
+  else await prisma.voucher.create({ data });
+  revalidatePath("/admin/vouchers");
+  return { error: "", ok: true, message: d.id ? "Voucher updated." : `Voucher ${data.code} created.` };
+}
+
+export async function toggleVoucher(form: FormData) {
+  await admin();
+  const { id } = z.object({ id: z.string() }).parse(Object.fromEntries(form));
+  const v = await prisma.voucher.findUnique({ where: { id } });
+  if (v) await prisma.voucher.update({ where: { id }, data: { active: !v.active } });
+  revalidatePath("/admin/vouchers");
+}
+
+/* ---------- Faculties and board ---------- */
+
+const facultySchema = z.object({
+  id: z.string().optional(),
+  name: z.string().trim().min(3, "Enter the faculty name").max(120),
+  shortName: z.string().trim().min(2, "Enter a short name, e.g. FCIT").max(12),
+  description: z.string().trim().min(10, "Add a short description").max(1000),
+  location: z.string().trim().max(120).optional(),
+  phone: z.string().trim().max(40).optional(),
+  email: z.union([z.literal(""), z.string().trim().email("Enter a valid email")]).optional(),
+  website: z.union([z.literal(""), z.string().trim().url("Website must start with https://")]).optional(),
+  officeHours: z.string().trim().max(120).optional(),
+  programmes: z.string().max(3000).optional(),
+});
+
+export async function saveFaculty(_: FormState, form: FormData): Promise<FormState> {
+  await admin();
+  const parsed = facultySchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const { id, programmes, ...d } = parsed.data;
+  const data = {
+    name: d.name, shortName: d.shortName.toUpperCase(), description: d.description,
+    location: d.location || null, phone: d.phone || null, email: d.email || null, website: d.website || null, officeHours: d.officeHours || null,
+    programmes: (programmes ?? "").split("\n").map((p) => p.trim()).filter(Boolean).slice(0, 40),
+  };
+  const clash = await prisma.faculty.findUnique({ where: { name: data.name } });
+  if (clash && clash.id !== id) return { error: "A faculty with this name already exists." };
+  if (id) await prisma.faculty.update({ where: { id }, data });
+  else {
+    let slug = slugify(data.shortName);
+    if (await prisma.faculty.findUnique({ where: { slug } })) slug = slugify(data.name);
+    await prisma.faculty.create({ data: { ...data, slug } });
+  }
+  revalidatePath("/admin/faculties");
+  revalidatePath("/faculties", "layout");
+  return { error: "", ok: true, message: id ? "Faculty updated." : "Faculty added." };
+}
+
+export async function deleteFaculty(form: FormData) {
+  await admin();
+  const { id } = z.object({ id: z.string() }).parse(Object.fromEntries(form));
+  await prisma.$transaction([prisma.post.updateMany({ where: { facultyId: id }, data: { facultyId: null } }), prisma.faculty.delete({ where: { id } })]);
+  revalidatePath("/admin/faculties");
+  revalidatePath("/faculties", "layout");
+}
+
+export async function moderatePost(form: FormData) {
+  await admin();
+  const { id, action } = z.object({ id: z.string(), action: z.enum(["hide", "unhide", "pin", "unpin"]) }).parse(Object.fromEntries(form));
+  const data = action === "hide" ? { hidden: true, pinned: false } : action === "unhide" ? { hidden: false } : { pinned: action === "pin" };
+  await prisma.post.update({ where: { id }, data });
+  revalidatePath("/board", "layout");
+  revalidatePath("/admin/board");
 }

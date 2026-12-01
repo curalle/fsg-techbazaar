@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1f5f9"/><stop offset="1" stop-color="#e2e8f0"/></linearGradient>
+    <linearGradient id="scr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#64748b"/><stop offset="1" stop-color="#0b1220"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg)"/>
+  <circle cx="400" cy="420" r="320" fill="url(#glow)"/>
+  <ellipse cx="400" cy="640" rx="230" ry="24" fill="#0f172a" opacity=".12"/>
+  
+    <rect x="240" y="330" width="320" height="230" rx="22" fill="#64748b"/>
+    <rect x="220" y="290" width="360" height="70" rx="18" fill="#334155"/>
+    <rect x="385" y="290" width="30" height="270" fill="#fff" opacity=".8"/>
+    <path d="M400 290 q-80 -110 -110 -40 q-10 40 110 40 q120 0 110 -40 q-30 -70 -110 40z" fill="#fff" opacity=".9"/>
+</svg>

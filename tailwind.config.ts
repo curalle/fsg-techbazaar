@@ -18,7 +18,7 @@ const config: Config = {
           900: "#1a318d",
           950: "#151f56",
         },
-        accent: { 500: "#f97316", 600: "#ea580c" },
+        accent: { 50: "#fff7ed", 100: "#ffedd5", 500: "#f97316", 600: "#ea580c", 700: "#c2410c" },
       },
       fontFamily: {
         sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],

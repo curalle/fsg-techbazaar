@@ -8,6 +8,8 @@ import { dailySeries, daysAgo } from "@/lib/analytics";
 import { StatCard } from "@/components/stat-card";
 import { OrdersBarChart, SalesChart } from "@/components/sales-chart";
 import { StatusBadge } from "@/components/status-badge";
+import { TodoStrip } from "@/components/todo-strip";
+import { formatSlot } from "@/lib/booking";
 
 export const metadata: Metadata = { title: "Seller dashboard" };
 
@@ -28,6 +30,14 @@ export default async function SellerOverview() {
     prisma.payout.aggregate({ where: { sellerId: seller.id, status: { in: ["PENDING", "FAILED"] } }, _sum: { amount: true } }),
   ]);
 
+  const [bookingRequests, upcoming, waitingListings, rejected, affiliateSales, postage30] = await Promise.all([
+    prisma.booking.count({ where: { sellerId: seller.id, status: "PENDING" } }),
+    prisma.booking.findMany({ where: { sellerId: seller.id, status: "CONFIRMED", startsAt: { gte: new Date() } }, orderBy: { startsAt: "asc" }, take: 5, include: { product: { select: { title: true } }, customer: { select: { name: true } } } }),
+    prisma.product.count({ where: { sellerId: seller.id, status: "PENDING" } }),
+    prisma.product.count({ where: { sellerId: seller.id, status: "REJECTED" } }),
+    prisma.orderItem.aggregate({ where: { ...paidItem, affiliateCommission: { gt: 0 }, order: { status: "PAID", paidAt: { gte: since } } }, _sum: { affiliateCommission: true, quantity: true } }),
+    prisma.orderItem.aggregate({ where: { ...paidItem, order: { status: "PAID", paidAt: { gte: since } } }, _sum: { shippingShare: true } }),
+  ]);
   const series = dailySeries(items30.map((i) => ({ date: i.order.paidAt!, amount: i.sellerEarning, orderId: i.orderId })));
   const earnings = items30.reduce((n, i) => n + i.sellerEarning, 0);
   const gross = items30.reduce((n, i) => n + i.unitPrice * i.quantity, 0);
@@ -44,12 +54,22 @@ export default async function SellerOverview() {
           <Link href="/seller/payouts" className="btn bg-amber-500 px-4 py-2 text-white hover:bg-amber-600">Set up payouts</Link>
         </div>
       )}
+      <TodoStrip
+        items={[
+          { href: "/seller/orders", label: "Orders to ship", count: toShip },
+          { href: "/seller/bookings", label: "Bookings to confirm", count: bookingRequests },
+          { href: "/seller/bookings?tab=UPCOMING", label: "Upcoming appointments", count: upcoming.length, tone: "info" },
+          { href: "/seller/products?status=PENDING", label: "Listings in review", count: waitingListings, tone: "info" },
+          { href: "/seller/products?status=REJECTED", label: "Listings rejected", count: rejected },
+          { href: "/seller/products", label: "Low on stock", count: lowStock.length },
+        ]}
+      />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Earnings (30 days)" value={formatMoney(earnings)} icon={<TrendingUp className="h-4 w-4" />}
           hint={change === null ? `Gross sales ${formatMoney(gross)}` : <span className={change >= 0 ? "text-emerald-600" : "text-rose-600"}>{change >= 0 ? "▲" : "▼"} {Math.abs(change)}% vs previous 30 days</span>} />
         <StatCard label="Orders (30 days)" value={String(orders)} icon={<ShoppingCart className="h-4 w-4" />} hint={`${toShip} waiting to ship`} />
-        <StatCard label="Active products" value={String(productCount)} icon={<Package className="h-4 w-4" />} hint={`${lowStock.length} low on stock`} />
-        <StatCard label="Pending payouts" value={formatMoney(pendingPayout._sum.amount ?? 0)} icon={<Wallet className="h-4 w-4" />} hint="Held until Stripe is connected" />
+        <StatCard label="Live listings" value={String(productCount)} icon={<Package className="h-4 w-4" />} hint={`Postage collected ${formatMoney(postage30._sum.shippingShare ?? 0)} (30d)`} />
+        <StatCard label="Pending payouts" value={formatMoney(pendingPayout._sum.amount ?? 0)} icon={<Wallet className="h-4 w-4" />} hint={affiliateSales._sum.quantity ? `${affiliateSales._sum.quantity} sold via Siswapreneurs (${formatMoney(affiliateSales._sum.affiliateCommission ?? 0)} commission)` : "Held until Stripe is connected"} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
@@ -103,7 +123,17 @@ export default async function SellerOverview() {
           </div>
         </div>
         <div className="card p-6">
-          <h2 className="font-semibold">Low stock</h2>
+          <h2 className="font-semibold">Upcoming appointments</h2>
+          <ul className="mt-4 space-y-3 text-sm">
+            {upcoming.length === 0 && <li className="text-slate-500">No confirmed appointments coming up.</li>}
+            {upcoming.map((b) => (
+              <li key={b.id}>
+                <p className="font-medium">{formatSlot(b.startsAt)}</p>
+                <p className="truncate text-xs text-slate-500">{b.product.title} · {b.customer.name}</p>
+              </li>
+            ))}
+          </ul>
+          <h2 className="mt-6 font-semibold">Low stock</h2>
           <ul className="mt-4 space-y-3 text-sm">
             {lowStock.length === 0 && <li className="text-slate-500">All products are well stocked.</li>}
             {lowStock.map((p) => (
