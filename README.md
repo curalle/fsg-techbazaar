@@ -100,8 +100,8 @@ Pay with the test card `4242 4242 4242 4242`, any future expiry and any CVC.
 
 ## Deploying to Vercel
 1. Push this repo to GitHub and import it in Vercel.
-2. Add a Postgres database (Neon or Vercel Postgres) and set every variable from `.env.example` in Vercel → Settings → Environment Variables. Set `NEXT_PUBLIC_SHOW_DEMO_LOGINS` to `false` for a real launch.
-3. Deploy, then run `npx prisma db push` (and optionally `npm run db:seed`) against the production database.
+2. Add a Postgres database (Neon via Vercel → Storage) and set `NEXTAUTH_SECRET` and `ADMIN_EMAILS` (your email) in Vercel → Settings → Environment Variables. The first deploy creates the tables and loads the demo catalogue automatically.
+3. Sign up on the live site with the email in `ADMIN_EMAILS`; that account becomes the admin. The seeded demo accounts can't sign in on a live site unless you set `NEXT_PUBLIC_SHOW_DEMO_LOGINS=true`.
 4. In Stripe → Developers → Webhooks, add `https://YOUR-DOMAIN/api/webhooks/stripe` with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `account.updated`, `charge.refunded`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
 
 ## Adding a Malaysian gateway (FPX, Billplz, ToyyibPay)
