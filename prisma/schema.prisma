@@ -42,6 +42,53 @@ enum FulfillmentStatus {
   CANCELLED
 }
 
+enum ProductType {
+  PRODUCT
+  SERVICE
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+  CANCELLED
+  COMPLETED
+}
+
+enum RiderStatus {
+  PENDING
+  APPROVED
+  SUSPENDED
+}
+
+enum AffiliateStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum VoucherType {
+  CASH
+  SHIPPING
+}
+
+enum DiscountKind {
+  FIXED
+  PERCENT
+}
+
+enum DeliveryMethod {
+  DELIVERY
+  PICKUP
+}
+
+enum PostKind {
+  AD
+  DISCUSSION
+  EVENT
+  LOST_FOUND
+  NOTICE // official, admins only
+}
+
 enum PayoutStatus {
   PENDING
   PAID
@@ -59,6 +106,11 @@ model User {
   orders       Order[]
   reviews      Review[]
   wishlist     WishlistItem[]
+  bookings     Booking[]
+  rider        Rider?
+  affiliate    Affiliate?
+  posts        Post[]
+  replies      PostReply[]
 }
 
 model Seller {
@@ -77,6 +129,7 @@ model Seller {
   products        Product[]
   orderItems      OrderItem[]
   payouts         Payout[]
+  bookings        Booking[]
 }
 
 model Category {
@@ -89,34 +142,42 @@ model Category {
 }
 
 model Product {
-  id             String           @id @default(cuid())
-  sellerId       String
-  seller         Seller           @relation(fields: [sellerId], references: [id], onDelete: Cascade)
-  categoryId     String
-  category       Category         @relation(fields: [categoryId], references: [id])
-  title          String
-  slug           String           @unique
-  description    String
-  brand          String
-  price          Int // minor units (sen / cents)
-  compareAtPrice Int?
-  images         String[]
-  specs          Json             @default("{}")
-  stock          Int              @default(0)
-  rating         Float            @default(0)
-  reviewCount    Int              @default(0)
-  soldCount      Int              @default(0)
-  status         ProductStatus    @default(PENDING)
-  featured       Boolean          @default(false)
-  dealEndsAt     DateTime?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
-  variants       ProductVariant[]
-  reviews        Review[]
-  orderItems     OrderItem[]
-  wishlistedBy   WishlistItem[]
+  id              String                @id @default(cuid())
+  sellerId        String
+  seller          Seller                @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  categoryId      String
+  category        Category              @relation(fields: [categoryId], references: [id])
+  title           String
+  slug            String                @unique
+  description     String
+  brand           String
+  price           Int // minor units (sen / cents)
+  compareAtPrice  Int?
+  images          String[]
+  specs           Json                  @default("{}")
+  stock           Int                   @default(0)
+  rating          Float                 @default(0)
+  reviewCount     Int                   @default(0)
+  soldCount       Int                   @default(0)
+  status          ProductStatus         @default(ACTIVE)
+  type            ProductType           @default(PRODUCT)
+  shippingFee     Int                   @default(0) // postage set by the seller, minor units
+  pickupAvailable Boolean               @default(true) // free campus pickup
+  affiliateRate   Float                 @default(0) // share of the line total paid to a Siswapreneur
+  durationMins    Int? // services: length of one appointment
+  location        String? // services: where it happens
+  availability    ServiceAvailability[]
+  bookings        Booking[]
+  featured        Boolean               @default(false)
+  dealEndsAt      DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  variants        ProductVariant[]
+  reviews         Review[]
+  orderItems      OrderItem[]
+  wishlistedBy    WishlistItem[]
 
-  @@index([status, categoryId])
+  @@index([status, type, categoryId])
   @@index([sellerId])
 }
 
@@ -155,49 +216,58 @@ model WishlistItem {
 }
 
 model Order {
-  id                    String      @id @default(cuid())
-  number                Int         @unique @default(autoincrement())
+  id                    String         @id @default(cuid())
+  number                Int            @unique @default(autoincrement())
   userId                String?
-  user                  User?       @relation(fields: [userId], references: [id])
+  user                  User?          @relation(fields: [userId], references: [id])
   email                 String
-  status                OrderStatus @default(PENDING)
+  status                OrderStatus    @default(PENDING)
   currency              String
   subtotal              Int
-  shipping              Int         @default(0)
+  shipping              Int            @default(0)
+  discount              Int            @default(0) // cash voucher
+  shippingDiscount      Int            @default(0) // postage voucher
   total                 Int
+  deliveryMethod        DeliveryMethod @default(DELIVERY)
+  voucherId             String?
+  voucher               Voucher?       @relation(fields: [voucherId], references: [id])
+  affiliateId           String?
+  affiliate             Affiliate?     @relation(fields: [affiliateId], references: [id])
   commissionRate        Float
-  stripeSessionId       String?     @unique
+  stripeSessionId       String?        @unique
   stripePaymentIntentId String?
   shippingName          String?
   shippingAddress       Json?
   paidAt                DateTime?
-  createdAt             DateTime    @default(now())
+  createdAt             DateTime       @default(now())
   items                 OrderItem[]
   payouts               Payout[]
 }
 
 model OrderItem {
-  id                String            @id @default(cuid())
-  orderId           String
-  order             Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId         String
-  product           Product           @relation(fields: [productId], references: [id])
-  variantId         String?
-  variant           ProductVariant?   @relation(fields: [variantId], references: [id])
-  sellerId          String
-  seller            Seller            @relation(fields: [sellerId], references: [id])
-  title             String
-  variantName       String?
-  image             String?
-  unitPrice         Int
-  quantity          Int
-  commission        Int
-  sellerEarning     Int
-  fulfillmentStatus FulfillmentStatus @default(PENDING)
-  trackingNumber    String?
-  carrier           String?
-  shippedAt         DateTime?
-  deliveredAt       DateTime?
+  id                  String            @id @default(cuid())
+  orderId             String
+  order               Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId           String
+  product             Product           @relation(fields: [productId], references: [id])
+  variantId           String?
+  variant             ProductVariant?   @relation(fields: [variantId], references: [id])
+  sellerId            String
+  seller              Seller            @relation(fields: [sellerId], references: [id])
+  title               String
+  variantName         String?
+  image               String?
+  unitPrice           Int
+  quantity            Int
+  commission          Int
+  affiliateCommission Int               @default(0)
+  shippingShare       Int               @default(0) // postage for this seller, carried on one line per seller
+  sellerEarning       Int
+  fulfillmentStatus   FulfillmentStatus @default(PENDING)
+  trackingNumber      String?
+  carrier             String?
+  shippedAt           DateTime?
+  deliveredAt         DateTime?
 
   @@index([sellerId, fulfillmentStatus])
 }
@@ -226,5 +296,139 @@ model PlatformSetting {
 model NewsletterSubscriber {
   id        String   @id @default(cuid())
   email     String   @unique
+  createdAt DateTime @default(now())
+}
+
+model ServiceAvailability {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  weekday   Int // 0 = Sunday
+  startMin  Int // minutes from midnight, Malaysia time
+  endMin    Int
+}
+
+model Booking {
+  id         String        @id @default(cuid())
+  productId  String
+  product    Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sellerId   String
+  seller     Seller        @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   User          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  startsAt   DateTime
+  endsAt     DateTime
+  status     BookingStatus @default(PENDING)
+  phone      String
+  note       String?
+  price      Int
+  createdAt  DateTime      @default(now())
+
+  @@index([productId, startsAt])
+  @@index([sellerId, status])
+}
+
+model Rider {
+  id        String      @id @default(cuid())
+  userId    String      @unique
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String
+  whatsapp  String?
+  photo     String?
+  area      String
+  vehicle   String
+  rates     String
+  about     String?
+  status    RiderStatus @default(PENDING)
+  available Boolean     @default(true)
+  createdAt DateTime    @default(now())
+}
+
+model Affiliate {
+  id        String            @id @default(cuid())
+  userId    String            @unique
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code      String            @unique
+  phone     String?
+  bankInfo  String?
+  status    AffiliateStatus   @default(ACTIVE)
+  clicks    Int               @default(0)
+  createdAt DateTime          @default(now())
+  orders    Order[]
+  payouts   AffiliatePayout[]
+}
+
+model AffiliatePayout {
+  id          String    @id @default(cuid())
+  affiliateId String
+  affiliate   Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  amount      Int
+  note        String?
+  createdAt   DateTime  @default(now())
+}
+
+model Voucher {
+  id           String       @id @default(cuid())
+  code         String       @unique
+  description  String?
+  type         VoucherType
+  kind         DiscountKind @default(FIXED)
+  value        Int // minor units for FIXED, whole percent for PERCENT
+  maxDiscount  Int? // cap for PERCENT, minor units
+  minSpend     Int          @default(0)
+  startsAt     DateTime?
+  expiresAt    DateTime?
+  usageLimit   Int?
+  perUserLimit Int          @default(1)
+  usedCount    Int          @default(0)
+  active       Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  orders       Order[]
+}
+
+model Faculty {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  shortName   String
+  description String
+  location    String?
+  phone       String?
+  email       String?
+  website     String?
+  officeHours String?
+  programmes  String[]
+  posts       Post[]
+}
+
+model Post {
+  id        String      @id @default(cuid())
+  authorId  String
+  author    User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  facultyId String?
+  faculty   Faculty?    @relation(fields: [facultyId], references: [id])
+  kind      PostKind    @default(DISCUSSION)
+  title     String
+  body      String
+  image     String?
+  contact   String?
+  price     Int? // optional, for ads
+  pinned    Boolean     @default(false)
+  hidden    Boolean     @default(false)
+  createdAt DateTime    @default(now())
+  replies   PostReply[]
+
+  @@index([hidden, kind, createdAt])
+}
+
+model PostReply {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  hidden    Boolean  @default(false)
   createdAt DateTime @default(now())
 }

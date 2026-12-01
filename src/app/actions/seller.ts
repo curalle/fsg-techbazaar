@@ -47,12 +47,22 @@ export async function saveProduct(productId: string | null, payload: unknown): P
   const compareAt = toMinor(d.compareAtPrice);
   const price = toMinor(d.price)!;
   const variants = d.variants.map((v) => ({ name: v.name, sku: v.sku || null, price: toMinor(v.price), stock: v.stock }));
-  const stock = variants.length ? variants.reduce((n, v) => n + v.stock, 0) : d.stock;
+  const isService = d.type === "SERVICE";
+  const stock = isService ? 0 : variants.length ? variants.reduce((n, v) => n + v.stock, 0) : d.stock;
+  const servicesCategory = isService ? await prisma.category.findUnique({ where: { slug: "services" } }) : null;
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const availability = isService ? d.availability.map((a) => ({ weekday: a.weekday, startMin: toMin(a.start), endMin: toMin(a.end) })) : [];
   const data = {
     title: d.title,
     description: d.description,
     brand: d.brand,
-    categoryId: d.categoryId,
+    categoryId: servicesCategory?.id ?? d.categoryId,
+    type: d.type,
+    shippingFee: isService ? 0 : toMinor(d.shippingFee) ?? 0,
+    pickupAvailable: isService ? false : d.pickupAvailable,
+    affiliateRate: Math.round(d.affiliatePercent * 10) / 1000,
+    durationMins: isService ? d.durationMins : null,
+    location: isService ? d.location : null,
     price,
     compareAtPrice: compareAt && compareAt > price ? compareAt : null,
     images: d.images,
@@ -65,9 +75,11 @@ export async function saveProduct(productId: string | null, payload: unknown): P
     const existing = await prisma.product.findFirst({ where: { id: productId, sellerId: seller.id } });
     if (!existing) return { error: "Product not found" };
     await prisma.$transaction(async (tx) => {
-      // Edits to a live product stay live; drafts go to review when submitted.
-      const status = existing.status === "ACTIVE" && d.status === "PENDING" ? "ACTIVE" : d.status;
+      // Sellers publish directly. A listing hidden by an admin stays hidden.
+      const status = existing.status === "REJECTED" ? "REJECTED" : d.status;
       await tx.product.update({ where: { id: productId }, data: { ...data, status } });
+      await tx.serviceAvailability.deleteMany({ where: { productId } });
+      if (availability.length) await tx.serviceAvailability.createMany({ data: availability.map((a) => ({ ...a, productId })) });
       const keep = await tx.productVariant.findMany({ where: { productId } });
       // Replace variants that are not referenced by orders; update by name otherwise.
       for (const v of variants) {
@@ -85,10 +97,12 @@ export async function saveProduct(productId: string | null, payload: unknown): P
   } else {
     let slug = slugify(d.title);
     if (await prisma.product.findUnique({ where: { slug } })) slug = `${slug}-${Math.random().toString(36).slice(2, 7)}`;
-    await prisma.product.create({ data: { ...data, slug, sellerId: seller.id, variants: { create: variants } } });
+    await prisma.product.create({
+      data: { ...data, slug, sellerId: seller.id, variants: { create: isService ? [] : variants }, availability: { create: availability } },
+    });
   }
   revalidatePath("/seller/products");
-  redirect("/seller/products?saved=1");
+  redirect(`/seller/products?saved=${d.status === "ACTIVE" ? "live" : "draft"}`);
 }
 
 export async function deleteProduct(form: FormData) {

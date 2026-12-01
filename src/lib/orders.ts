@@ -1,80 +1,59 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { CURRENCY } from "./format";
-import { getSettings, shippingFor } from "./settings";
 import { getGateway } from "./payments";
+import { CheckoutError, priceCart, type CartInput, type DeliveryChoice } from "./pricing";
 
-export type CartInput = { productId: string; variantId?: string | null; quantity: number }[];
+export { CheckoutError, type CartInput };
 
-export class CheckoutError extends Error {}
+export type CheckoutOptions = { deliveryMethod?: DeliveryChoice; voucherCode?: string | null; affiliateCode?: string | null };
 
-/**
- * Re-prices the cart from the database (never trust client prices), checks stock,
- * splits commission per line, and stores a PENDING order.
- */
-export async function createPendingOrder(items: CartInput, user: { id: string; email: string } | null) {
-  const settings = await getSettings();
-  const products = await prisma.product.findMany({
-    where: { id: { in: items.map((i) => i.productId) }, status: "ACTIVE", seller: { status: "APPROVED" } },
-    include: { variants: true },
-  });
-
-  const lines: Prisma.OrderItemCreateWithoutOrderInput[] = [];
-  let subtotal = 0;
-
-  for (const item of items) {
-    const product = products.find((p) => p.id === item.productId);
-    if (!product) throw new CheckoutError("An item in your cart is no longer available.");
-    const variant = item.variantId ? product.variants.find((v) => v.id === item.variantId) : null;
-    if (item.variantId && !variant) throw new CheckoutError(`The selected option for ${product.title} is unavailable.`);
-    const available = variant ? variant.stock : product.stock;
-    if (available < item.quantity) throw new CheckoutError(`Only ${available} left of ${product.title}.`);
-
-    const unitPrice = variant?.price ?? product.price;
-    const lineTotal = unitPrice * item.quantity;
-    const commission = Math.round(lineTotal * settings.commissionRate);
-    subtotal += lineTotal;
-
-    lines.push({
-      product: { connect: { id: product.id } },
-      variant: variant ? { connect: { id: variant.id } } : undefined,
-      seller: { connect: { id: product.sellerId } },
-      title: product.title,
-      variantName: variant?.name,
-      image: product.images[0],
-      unitPrice,
-      quantity: item.quantity,
-      commission,
-      sellerEarning: lineTotal - commission,
-    });
-  }
-
-  const shipping = shippingFor(subtotal, settings);
-  return prisma.order.create({
+/** Prices the cart on the server and stores a PENDING order. */
+export async function createPendingOrder(items: CartInput, user: { id: string; email: string } | null, opts: CheckoutOptions = {}) {
+  const quote = await priceCart(items, opts, user);
+  if (quote.voucherError && opts.voucherCode) throw new CheckoutError(quote.voucherError);
+  if (quote.total < 200) throw new CheckoutError("Online payments need a total of at least RM2.00.");
+  const order = await prisma.order.create({
     data: {
       userId: user?.id,
       email: user?.email ?? "",
       currency: CURRENCY,
-      subtotal,
-      shipping,
-      total: subtotal + shipping,
-      commissionRate: settings.commissionRate,
-      items: { create: lines },
+      subtotal: quote.subtotal,
+      shipping: quote.shipping,
+      discount: quote.discount,
+      shippingDiscount: quote.shippingDiscount,
+      total: quote.total,
+      commissionRate: quote.commissionRate,
+      deliveryMethod: quote.deliveryMethod,
+      voucherId: quote.voucher?.id,
+      affiliateId: quote.affiliate?.id,
+      items: {
+        create: quote.lines.map(({ sellerUserId: _seller, productId, variantId, sellerId, ...l }) => ({
+          ...l,
+          product: { connect: { id: productId } },
+          variant: variantId ? { connect: { id: variantId } } : undefined,
+          seller: { connect: { id: sellerId } },
+        })),
+      },
     },
     include: { items: true },
   });
+  return { order, quote };
 }
 
 /** Creates the hosted payment page for an order and remembers its session id. */
-export async function startCheckout(items: CartInput, user: { id: string; email: string } | null, gatewayId?: string) {
-  const order = await createPendingOrder(items, user);
+export async function startCheckout(items: CartInput, user: { id: string; email: string } | null, opts: CheckoutOptions = {}, gatewayId?: string) {
+  const { order, quote } = await createPendingOrder(items, user, opts);
   const gateway = getGateway(gatewayId);
   const { url, sessionId } = await gateway.createCheckout({
     orderId: order.id,
     orderNumber: order.number,
     currency: order.currency,
     email: user?.email,
-    shippingAmount: order.shipping,
+    shippingAmount: order.shipping - order.shippingDiscount,
+    discountAmount: order.discount,
+    discountLabel: quote.voucher?.code,
+    collectAddress: order.deliveryMethod === "DELIVERY",
     lines: order.items.map((i) => ({
       name: i.variantName ? `${i.title} (${i.variantName})` : i.title,
       image: i.image,
@@ -103,6 +82,7 @@ export async function markOrderPaid(opts: {
     const order = await tx.order.findUnique({ where: { id: opts.orderId }, include: { items: true } });
     if (!order) throw new Error(`Order ${opts.orderId} not found`);
     if (order.status === "PAID") return null; // already handled (webhook retry)
+    if (order.voucherId) await tx.voucher.update({ where: { id: order.voucherId }, data: { usedCount: { increment: 1 } } });
 
     await tx.order.update({
       where: { id: order.id },
