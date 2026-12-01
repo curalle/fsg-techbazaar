@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import type { Role } from "@prisma/client";
 import { prisma } from "./prisma";
+import { demoLoginsEnabled, isAdminEmail, isDemoEmail } from "./access";
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
@@ -16,10 +17,15 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials) {
         const email = credentials?.email?.toLowerCase().trim();
         if (!email || !credentials?.password) return null;
-        const user = await prisma.user.findUnique({ where: { email } });
+        // Seeded demo accounts share a public password, so they are locked in production.
+        if (isDemoEmail(email) && !demoLoginsEnabled()) return null;
+        let user = await prisma.user.findUnique({ where: { email } });
         if (!user) return null;
         const ok = await bcrypt.compare(credentials.password, user.passwordHash);
         if (!ok) return null;
+        if (isAdminEmail(email) && user.role !== "ADMIN") {
+          user = await prisma.user.update({ where: { id: user.id }, data: { role: "ADMIN" } });
+        }
         return { id: user.id, name: user.name, email: user.email, role: user.role };
       },
     }),
