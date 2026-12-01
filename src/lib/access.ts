@@ -38,5 +38,16 @@ export function isExemptEmail(email: string) {
   return isAdminEmail(email) || (isDemoEmail(email) && demoLoginsEnabled());
 }
 
-/** Pages only signed-in, verified members can open. */
+/** Pages that need sign-in. Of these, the board, Siswapreneur and rider sign-up also need UiTM membership. */
 export const MEMBER_PATHS = ["/services", "/siswarunner", "/siswapreneur", "/board"];
+export const UITM_ONLY_PATHS = ["/siswapreneur", "/board", "/siswarunner/join"];
+
+/**
+ * Campus members (verified UiTM students and staff, plus the admin) can join the Student board, become
+ * Siswapreneurs and register as SiswaRunner riders. Public accounts can shop, book services and contact riders.
+ */
+export function isCampusMember(u: { email: string; role: string; memberType: string | null; emailVerified: Date | null }) {
+  if (u.role === "ADMIN" || isAdminEmail(u.email)) return true;
+  if (isDemoEmail(u.email)) return demoLoginsEnabled();
+  return Boolean(u.memberType && u.emailVerified);
+}

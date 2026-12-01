@@ -12,10 +12,12 @@ const MAIN = [
   { href: "/products?deals=1", label: "Deals", icon: Tag, className: "text-accent-600 hover:text-accent-700" },
   { href: "/faculties", label: "Faculties", icon: GraduationCap },
 ];
-// Shown only to signed-in UiTM members.
-const MEMBERS = [
+// Services and riders: any signed-in account. Siswapreneur and the board: verified UiTM members only.
+const SIGNED_IN = [
   { href: "/services", label: "Services", icon: CalendarClock },
   { href: "/siswarunner", label: "SiswaRunner", icon: Bike },
+];
+const UITM = [
   { href: "/siswapreneur", label: "Siswapreneur", icon: Users },
   { href: "/board", label: "Board", icon: Megaphone },
 ];
@@ -71,14 +73,14 @@ export async function Header() {
             </Link>
           ))}
           {session?.user ? (
-            MEMBERS.map((m) => (
+            [...SIGNED_IN, ...(session.user.member ? UITM : [])].map((m) => (
               <Link key={m.href} href={m.href} className="nav-link text-brand-700 hover:bg-brand-50">
                 <m.icon className="h-4 w-4" /> {m.label}
               </Link>
             ))
           ) : (
             <Link href="/register" className="nav-link ml-1 bg-brand-50 text-brand-700 ring-1 ring-brand-100 hover:bg-brand-100">
-              <Lock className="h-4 w-4" /> Unlock member features
+              <Lock className="h-4 w-4" /> Sign up for services
             </Link>
           )}
           <span className="mx-2 h-5 w-px shrink-0 bg-slate-200" aria-hidden />

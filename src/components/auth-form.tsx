@@ -4,7 +4,7 @@ import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { GraduationCap, Lock, MailCheck, ShieldCheck } from "lucide-react";
+import { GraduationCap, Lock, MailCheck, ShieldCheck, User } from "lucide-react";
 import { cn } from "@/lib/format";
 
 const DEMO = [
@@ -13,20 +13,27 @@ const DEMO = [
   ["Admin", "admin@fsg.test"],
 ];
 const MEMBER_PATHS = ["/services", "/siswarunner", "/siswapreneur", "/board"];
+const UITM_PATHS = ["/siswapreneur", "/board", "/siswarunner/join"];
 const ERRORS: Record<string, string> = {
   CredentialsSignin: "Incorrect email or password",
   RATE_LIMIT: "Too many sign-in attempts. Please wait 15 minutes and try again.",
-  UNVERIFIED: "Please verify your UiTM email first. Check your inbox for the link.",
+  UNVERIFIED: "Please verify your email first. Check your inbox for the link.",
 };
 
 type Mode = "login" | "register";
-type MemberType = "STUDENT" | "STAFF";
+type MemberType = "STUDENT" | "STAFF" | "PUBLIC";
+const TYPES: { id: MemberType; label: string; Icon: typeof User }[] = [
+  { id: "STUDENT", label: "Student", Icon: GraduationCap },
+  { id: "STAFF", label: "Staff", Icon: ShieldCheck },
+  { id: "PUBLIC", label: "Public", Icon: User },
+];
 
 export function AuthForm({ mode }: { mode: Mode }) {
   const params = useSearchParams();
   const raw = params.get("callbackUrl") || "/";
   const callbackUrl = /^\/(?![/\\])/.test(raw) ? raw : "/";
   const membersOnly = MEMBER_PATHS.some((p) => callbackUrl.startsWith(p));
+  const uitmOnly = UITM_PATHS.some((p) => callbackUrl.startsWith(p));
   const [form, setForm] = useState({ name: "", email: "", password: "", memberNo: "" });
   const [memberType, setMemberType] = useState<MemberType>("STUDENT");
   const [error, setError] = useState("");
@@ -44,7 +51,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       const res = await fetch("/api/register", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...form, memberType }),
+        body: JSON.stringify({ ...form, memberNo: uitm ? form.memberNo : undefined, memberType }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -77,6 +84,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   }
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+  const uitm = memberType !== "PUBLIC";
   const domain = memberType === "STUDENT" ? "student.uitm.edu.my" : "uitm.edu.my";
 
   if (pending) {
@@ -84,7 +92,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       <div className="mx-auto max-w-md px-4 py-16">
         <div className="card p-8 text-center">
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-100 text-emerald-700"><MailCheck className="h-7 w-7" /></span>
-          <h1 className="mt-4 text-2xl font-bold">Check your UiTM inbox</h1>
+          <h1 className="mt-4 text-2xl font-bold">Check your inbox</h1>
           {pending.sent ? (
             <p className="mt-2 text-sm text-slate-600">We sent a verification link to <b>{pending.email}</b>. Open it within 24 hours to activate your account, then sign in. Check the spam or junk folder too.</p>
           ) : (
@@ -103,53 +111,56 @@ export function AuthForm({ mode }: { mode: Mode }) {
       {membersOnly && (
         <div className="mb-4 flex gap-3 rounded-2xl bg-brand-50 p-4 text-sm text-brand-900 ring-1 ring-brand-100">
           <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>Services, SiswaRunner, Siswapreneur and the Student board are for UiTM students and staff. Sign in or create an account with your UiTM email to continue.</p>
+          <p>{uitmOnly
+            ? "The Student board, Siswapreneur and rider sign-up are for verified UiTM students and staff. Sign in or create an account with your UiTM email to continue."
+            : "Sign in or create a free account to book services and hire SiswaRunner riders."}</p>
         </div>
       )}
       <div className="card p-8">
-        <h1 className="text-2xl font-bold">{mode === "login" ? "Welcome back" : "Join with your UiTM email"}</h1>
+        <h1 className="text-2xl font-bold">{mode === "login" ? "Welcome back" : "Create your account"}</h1>
         <p className="mt-1 text-sm text-slate-500">
-          {mode === "login" ? "Sign in to shop, book services, sell and earn." : "Open to UiTM students and staff. We verify your university email."}
+          {mode === "login" ? "Sign in to shop, book services, sell and earn." : "Anyone can join to shop, book services and hire riders. UiTM students and staff also get the Student board, Siswapreneur and rider sign-up."}
         </p>
         <form onSubmit={submit} className="mt-6 space-y-4">
           {mode === "register" && (
             <>
               <fieldset>
                 <legend className="label">I am</legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {(["STUDENT", "STAFF"] as const).map((t) => (
-                    <button key={t} type="button" aria-pressed={memberType === t} onClick={() => setMemberType(t)}
-                      className={cn("flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition active:scale-[.98]",
-                        memberType === t ? "border-brand-600 bg-brand-50 text-brand-700 ring-2 ring-brand-100" : "border-slate-200 hover:border-brand-300")}>
-                      {t === "STUDENT" ? <GraduationCap className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />} {t === "STUDENT" ? "Student" : "Staff"}
+                <div className="grid grid-cols-3 gap-2">
+                  {TYPES.map(({ id, label, Icon }) => (
+                    <button key={id} type="button" aria-pressed={memberType === id} onClick={() => setMemberType(id)}
+                      className={cn("flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-sm font-medium transition active:scale-[.98]",
+                        memberType === id ? "border-brand-600 bg-brand-50 text-brand-700 ring-2 ring-brand-100" : "border-slate-200 hover:border-brand-300")}>
+                      <Icon className="h-4 w-4" /> {label}
                     </button>
                   ))}
                 </div>
+                {!uitm && <p className="mt-2 text-xs text-slate-500">Public accounts can shop, book services and hire riders. The Student board, Siswapreneur and rider sign-up stay with UiTM students and staff.</p>}
               </fieldset>
               <div>
                 <label htmlFor="name" className="label">Full name</label>
                 <input id="name" required minLength={2} value={form.name} onChange={set("name")} className="input" autoComplete="name" />
               </div>
-              <div>
+              {uitm && <div>
                 <label htmlFor="memberNo" className="label">{memberType === "STUDENT" ? "Student (matric) number" : "Staff number"}</label>
                 <input id="memberNo" required value={form.memberNo} onChange={set("memberNo")} className="input uppercase"
                   inputMode={memberType === "STUDENT" ? "numeric" : "text"} maxLength={memberType === "STUDENT" ? 10 : 12}
                   placeholder={memberType === "STUDENT" ? "e.g. 2023123456" : "e.g. 123456"} autoComplete="off" />
                 <p className="mt-1 text-xs text-slate-500">Only the admin can see this. It is never shown publicly.</p>
-              </div>
+              </div>}
             </>
           )}
           <div>
-            <label htmlFor="email" className="label">{mode === "register" ? "UiTM email" : "Email"}</label>
+            <label htmlFor="email" className="label">{mode === "register" && uitm ? "UiTM email" : "Email"}</label>
             <input id="email" type="email" required value={form.email} onChange={set("email")} className="input" autoComplete="email"
-              placeholder={mode === "register" ? `you@${domain}` : undefined} />
-            {mode === "register" && <p className="mt-1 text-xs text-slate-500">Must end with <b>@{domain}</b>. We&apos;ll send a link to verify it.</p>}
+              placeholder={mode === "register" ? (uitm ? `you@${domain}` : "you@example.com") : undefined} />
+            {mode === "register" && <p className="mt-1 text-xs text-slate-500">{uitm ? <>Must end with <b>@{domain}</b>. </> : null}We&apos;ll send a link to verify it.</p>}
           </div>
           <div>
             <label htmlFor="password" className="label">Password</label>
             <input id="password" type="password" required minLength={mode === "register" ? 8 : 1} value={form.password} onChange={set("password")}
               className="input" autoComplete={mode === "login" ? "current-password" : "new-password"} />
-            {mode === "register" && <p className="mt-1 text-xs text-slate-500">At least 8 characters, with letters and numbers. Don&apos;t reuse your UiTM portal password.</p>}
+            {mode === "register" && <p className="mt-1 text-xs text-slate-500">At least 8 characters, with letters and numbers. Don&apos;t reuse a password from another site.</p>}
           </div>
           {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">{error}</p>}
           {unverified && (

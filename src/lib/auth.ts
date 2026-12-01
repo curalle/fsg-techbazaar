@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import type { Role } from "@prisma/client";
 import { prisma } from "./prisma";
-import { demoLoginsEnabled, isAdminEmail, isDemoEmail } from "./access";
+import { demoLoginsEnabled, isAdminEmail, isCampusMember, isDemoEmail } from "./access";
 import { clientIp, rateLimit } from "./rate-limit";
 
 export const authOptions: NextAuthOptions = {
@@ -28,12 +28,12 @@ export const authOptions: NextAuthOptions = {
         if (!user) return null;
         const ok = await bcrypt.compare(credentials.password, user.passwordHash);
         if (!ok) return null;
-        // UiTM members must confirm their email first. The admin and demo accounts are exempt.
+        // Everyone confirms their email first. The admin and demo accounts are exempt.
         if (!user.emailVerified && !isAdminEmail(email) && !isDemoEmail(email)) throw new Error("UNVERIFIED");
         if (isAdminEmail(email) && user.role !== "ADMIN") {
           user = await prisma.user.update({ where: { id: user.id }, data: { role: "ADMIN" } });
         }
-        return { id: user.id, name: user.name, email: user.email, role: user.role };
+        return { id: user.id, name: user.name, email: user.email, role: user.role, member: isCampusMember(user) };
       },
     }),
   ],
@@ -42,11 +42,15 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.id = user.id;
         token.role = (user as unknown as { role: Role }).role;
+        token.member = (user as unknown as { member: boolean }).member;
       }
       // Refresh role on demand (e.g. after a customer becomes a seller)
       if (trigger === "update" && token.id) {
         const fresh = await prisma.user.findUnique({ where: { id: token.id as string } });
-        if (fresh) token.role = fresh.role;
+        if (fresh) {
+          token.role = fresh.role;
+          token.member = isCampusMember(fresh);
+        }
       }
       return token;
     },
@@ -54,6 +58,7 @@ export const authOptions: NextAuthOptions = {
       if (session.user) {
         session.user.id = token.id as string;
         session.user.role = token.role as Role;
+        session.user.member = Boolean(token.member) || token.role === "ADMIN";
       }
       return session;
     },
@@ -70,6 +75,13 @@ export async function requireUser(roles?: Role[], callbackUrl = "/") {
   if (!session?.user) redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
   if (roles && !roles.includes(session.user.role)) redirect("/");
   return session.user;
+}
+
+/** Guard for campus features: signed in AND a verified UiTM member, else the members-only page. */
+export async function requireMember(callbackUrl = "/") {
+  const user = await requireUser(undefined, callbackUrl);
+  if (!user.member) redirect("/members-only");
+  return user;
 }
 
 /** Returns the signed-in seller profile, or redirects to the right onboarding step. */

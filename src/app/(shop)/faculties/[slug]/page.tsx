@@ -19,7 +19,7 @@ export default async function FacultyPage({ params }: Params) {
   const f = await load((await params).slug);
   if (!f) notFound();
   // Notices and student posts live on the members-only board, so visitors see the faculty info only.
-  const member = Boolean((await getSession())?.user);
+  const member = Boolean((await getSession())?.user?.member);
   const [notices, posts] = member
     ? await Promise.all([
         prisma.post.findMany({ where: { facultyId: f.id, hidden: false, kind: "NOTICE" }, orderBy: [{ pinned: "desc" }, { createdAt: "desc" }], take: 5, select: postCardSelect }),
@@ -62,7 +62,7 @@ export default async function FacultyPage({ params }: Params) {
           <div className="lg:col-span-2">
             <div className="card flex flex-col items-start gap-3 p-6">
               <h2 className="text-xl font-bold">Notices and student posts</h2>
-              <p className="text-sm text-slate-600">Faculty notices and posts from {f.shortName} students are visible to signed-in UiTM students and staff.</p>
+              <p className="text-sm text-slate-600">Faculty notices and posts from {f.shortName} students are visible to signed-in, verified UiTM students and staff.</p>
               <div className="flex gap-2">
                 <Link href={`/login?callbackUrl=/faculties/${f.slug}`} className="btn-primary">Sign in</Link>
                 <Link href="/register" className="btn-secondary">Join with UiTM email</Link>

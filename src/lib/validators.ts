@@ -3,7 +3,7 @@ import { z } from "zod";
 export const registerSchema = z.object({
   name: z.string().trim().min(2, "Name is too short").max(80).regex(/^[\p{L} .'@/-]+$/u, "Use letters only in your name"),
   email: z.string().trim().toLowerCase().email("Enter a valid email").max(120),
-  memberType: z.enum(["STUDENT", "STAFF"]).optional(),
+  memberType: z.enum(["STUDENT", "STAFF", "PUBLIC"]).optional(),
   memberNo: z.string().trim().toUpperCase().max(20).optional(),
   password: z
     .string()

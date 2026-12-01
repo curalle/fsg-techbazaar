@@ -35,9 +35,13 @@ export default async function SiswaRunnerPage({ searchParams }: { searchParams: 
             <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">Student riders, one message away</h1>
             <p className="mt-3 text-slate-300">Food runs, parcels, documents and rides around campus. Pick a rider, message them on WhatsApp and agree the price together.</p>
           </div>
-          <Link href="/siswarunner/join" className="btn bg-white text-slate-900 hover:bg-brand-50">
-            {mine ? "Edit my rider profile" : "Become a SiswaRunner"}
-          </Link>
+          {session?.user.member ? (
+            <Link href="/siswarunner/join" className="btn bg-white text-slate-900 hover:bg-brand-50">
+              {mine ? "Edit my rider profile" : "Become a SiswaRunner"}
+            </Link>
+          ) : (
+            <p className="max-w-[16rem] text-xs text-slate-300">Riders are verified UiTM students and staff.</p>
+          )}
         </div>
       </section>
 

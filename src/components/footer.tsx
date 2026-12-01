@@ -3,7 +3,8 @@ import { getSession } from "@/lib/auth";
 import { Logo } from "./logo";
 
 export async function Footer() {
-  const member = Boolean((await getSession())?.user);
+  const user = (await getSession())?.user;
+  const member = Boolean(user?.member);
   return (
     <footer className="mt-20 border-t border-slate-200 bg-white">
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-5">
@@ -19,10 +20,15 @@ export async function Footer() {
             <FooterCol title="Earn" links={[["Start selling", "/seller/register"], ["Siswapreneur", "/siswapreneur"], ["Become a rider", "/siswarunner/join"], ["Seller dashboard", "/seller"]]} />
             <FooterCol title="Campus" links={[["Services", "/services"], ["SiswaRunner", "/siswarunner"], ["Student board", "/board"], ["My orders", "/account/orders"]]} />
           </>
+        ) : user ? (
+          <>
+            <FooterCol title="Sell" links={[["Start selling", "/seller/register"], ["Seller dashboard", "/seller"]]} />
+            <FooterCol title="Campus" links={[["Services", "/services"], ["SiswaRunner", "/siswarunner"], ["My orders", "/account/orders"]]} />
+          </>
         ) : (
           <>
             <FooterCol title="Sell" links={[["Start selling", "/seller/register"], ["Seller dashboard", "/seller"]]} />
-            <FooterCol title="Account" links={[["Sign in", "/login"], ["Join with UiTM email", "/register"]]} />
+            <FooterCol title="Account" links={[["Sign in", "/login"], ["Create an account", "/register"]]} />
           </>
         )}
       </div>
