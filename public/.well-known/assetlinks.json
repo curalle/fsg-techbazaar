@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.fsgtechbazaar.app",
+      "sha256_cert_fingerprints": [
+        "10:20:72:57:BF:A8:F6:FE:97:6B:42:37:19:D5:BA:FC:01:1B:99:21:7E:7C:CE:9B:8F:7B:D5:7A:01:98:76:7B"
+      ]
+    }
+  }
+]
