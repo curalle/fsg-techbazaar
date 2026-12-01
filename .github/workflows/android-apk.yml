@@ -9,6 +9,9 @@ on:
       - "android/**"
       - ".github/workflows/android-apk.yml"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,3 +30,12 @@ jobs:
         with:
           name: fsg-techbazaar-unsigned-apk
           path: android/app/build/outputs/apk/release/*.apk
+      - name: Attach APK to a draft release (for signing)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-build-${{ github.run_number }}"
+          gh release create "$TAG" --draft --target "${{ github.sha }}" \
+            --title "Android build ${{ github.run_number }} (unsigned)" \
+            --notes "Unsigned APK from ${{ github.sha }}. Sign it with the release key before installing." \
+            android/app/build/outputs/apk/release/app-release-unsigned.apk
