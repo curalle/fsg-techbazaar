@@ -6,23 +6,30 @@ import { redirect } from "next/navigation";
 import type { Role } from "@prisma/client";
 import { prisma } from "./prisma";
 import { demoLoginsEnabled, isAdminEmail, isDemoEmail } from "./access";
+import { clientIp, rateLimit } from "./rate-limit";
 
 export const authOptions: NextAuthOptions = {
-  session: { strategy: "jwt" },
+  // Sessions last 7 days instead of NextAuth's default 30.
+  session: { strategy: "jwt", maxAge: 7 * 24 * 3600 },
   pages: { signIn: "/login" },
   providers: [
     CredentialsProvider({
       name: "Email",
       credentials: { email: { label: "Email", type: "email" }, password: { label: "Password", type: "password" } },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         const email = credentials?.email?.toLowerCase().trim();
         if (!email || !credentials?.password) return null;
+        // Slow down password guessing: 8 tries per email and 30 per IP every 15 minutes.
+        const ip = await clientIp((req?.headers ?? {}) as Record<string, unknown>);
+        if (!(await rateLimit(`login:${email}`, 8, 900)) || !(await rateLimit(`login-ip:${ip}`, 30, 900))) throw new Error("RATE_LIMIT");
         // Seeded demo accounts share a public password, so they are locked in production.
         if (isDemoEmail(email) && !demoLoginsEnabled()) return null;
         let user = await prisma.user.findUnique({ where: { email } });
         if (!user) return null;
         const ok = await bcrypt.compare(credentials.password, user.passwordHash);
         if (!ok) return null;
+        // UiTM members must confirm their email first. The admin and demo accounts are exempt.
+        if (!user.emailVerified && !isAdminEmail(email) && !isDemoEmail(email)) throw new Error("UNVERIFIED");
         if (isAdminEmail(email) && user.role !== "ADMIN") {
           user = await prisma.user.update({ where: { id: user.id }, data: { role: "ADMIN" } });
         }

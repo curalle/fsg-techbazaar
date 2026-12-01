@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { prisma } from "@/lib/prisma";
 import { OrderDetail } from "@/components/order-detail";
 
 export const metadata: Metadata = { title: "Track your order" };
 
 export default async function TrackPage({ searchParams }: { searchParams: Promise<{ order?: string; email?: string }> }) {
-  const { order: num, email } = await searchParams;
+  const { order: num, email: rawEmail } = await searchParams;
+  // Limit lookups so order numbers can't be guessed in bulk.
+  const email = rawEmail && (await rateLimit(`track:${await clientIp()}`, 20, 900)) ? rawEmail : undefined;
   const n = Number(num);
   const order =
     n && email

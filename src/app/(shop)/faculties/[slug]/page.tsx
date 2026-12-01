@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { BookOpen, Clock, Globe, Mail, MapPin, PenSquare, Phone } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { telLink } from "@/lib/format";
+import { getSession } from "@/lib/auth";
 import { PostCard, postCardSelect } from "@/components/post-card";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -17,10 +18,14 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function FacultyPage({ params }: Params) {
   const f = await load((await params).slug);
   if (!f) notFound();
-  const [notices, posts] = await Promise.all([
-    prisma.post.findMany({ where: { facultyId: f.id, hidden: false, kind: "NOTICE" }, orderBy: [{ pinned: "desc" }, { createdAt: "desc" }], take: 5, select: postCardSelect }),
-    prisma.post.findMany({ where: { facultyId: f.id, hidden: false, kind: { not: "NOTICE" } }, orderBy: { createdAt: "desc" }, take: 8, select: postCardSelect }),
-  ]);
+  // Notices and student posts live on the members-only board, so visitors see the faculty info only.
+  const member = Boolean((await getSession())?.user);
+  const [notices, posts] = member
+    ? await Promise.all([
+        prisma.post.findMany({ where: { facultyId: f.id, hidden: false, kind: "NOTICE" }, orderBy: [{ pinned: "desc" }, { createdAt: "desc" }], take: 5, select: postCardSelect }),
+        prisma.post.findMany({ where: { facultyId: f.id, hidden: false, kind: { not: "NOTICE" } }, orderBy: { createdAt: "desc" }, take: 8, select: postCardSelect }),
+      ])
+    : [[], []];
   const website = f.website && /^https?:\/\//.test(f.website) ? f.website : null;
 
   return (
@@ -53,6 +58,18 @@ export default async function FacultyPage({ params }: Params) {
             </div>
           )}
         </aside>
+        {!member ? (
+          <div className="lg:col-span-2">
+            <div className="card flex flex-col items-start gap-3 p-6">
+              <h2 className="text-xl font-bold">Notices and student posts</h2>
+              <p className="text-sm text-slate-600">Faculty notices and posts from {f.shortName} students are visible to signed-in UiTM students and staff.</p>
+              <div className="flex gap-2">
+                <Link href={`/login?callbackUrl=/faculties/${f.slug}`} className="btn-primary">Sign in</Link>
+                <Link href="/register" className="btn-secondary">Join with UiTM email</Link>
+              </div>
+            </div>
+          </div>
+        ) : (
         <div className="space-y-8 lg:col-span-2">
           <section>
             <h2 className="text-xl font-bold">Official notices</h2>
@@ -73,6 +90,7 @@ export default async function FacultyPage({ params }: Params) {
             <Link href={`/board?faculty=${f.slug}`} className="mt-4 inline-block text-sm font-medium text-brand-600 hover:underline">See all {f.shortName} posts →</Link>
           </section>
         </div>
+        )}
       </div>
     </div>
   );

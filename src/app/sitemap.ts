@@ -13,8 +13,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: base, changeFrequency: "daily", priority: 1 },
     { url: `${base}/products`, changeFrequency: "daily", priority: 0.9 },
-    ...["services", "siswarunner", "siswapreneur", "board", "faculties"].map((path) => ({ url: `${base}/${path}`, changeFrequency: "daily" as const, priority: 0.8 })),
-    ...products.map((p) => ({ url: `${base}/${p.type === "SERVICE" ? "services" : "products"}/${p.slug}`, lastModified: p.updatedAt, priority: 0.7 })),
+    { url: `${base}/faculties`, changeFrequency: "weekly", priority: 0.6 },
+    // Members-only pages (services, riders, board) are left out on purpose.
+    ...products.filter((p) => p.type === "PRODUCT").map((p) => ({ url: `${base}/products/${p.slug}`, lastModified: p.updatedAt, priority: 0.7 })),
     ...faculties.map((f) => ({ url: `${base}/faculties/${f.slug}`, priority: 0.6 })),
   ];
 }

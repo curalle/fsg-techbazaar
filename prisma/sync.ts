@@ -20,6 +20,10 @@ async function main() {
     console.log(`Moved ${moved.count} products into Tech Products and removed ${legacy.length} old categories.`);
   }
 
+  // Accounts created before UiTM email verification existed (no student/staff type) stay active.
+  const grandfathered = await prisma.user.updateMany({ where: { emailVerified: null, memberType: null }, data: { emailVerified: new Date() } });
+  if (grandfathered.count) console.log(`Marked ${grandfathered.count} existing accounts as verified.`);
+
   // Services are paid at the appointment, so Siswapreneur commission only applies to products.
   await prisma.product.updateMany({ where: { type: "SERVICE", affiliateRate: { gt: 0 } }, data: { affiliateRate: 0 } });
 

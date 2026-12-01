@@ -21,3 +21,22 @@ export function isDemoEmail(email: string) {
   const e = email.toLowerCase();
   return e.endsWith("@fsg.test") || e.endsWith("@example.com");
 }
+
+export const STUDENT_DOMAIN = "student.uitm.edu.my";
+export const STAFF_DOMAIN = "uitm.edu.my";
+
+/** Which UiTM member type an email belongs to, from its domain. */
+export function memberTypeForEmail(email: string): "STUDENT" | "STAFF" | null {
+  const domain = email.trim().toLowerCase().split("@")[1] ?? "";
+  if (domain === STUDENT_DOMAIN) return "STUDENT";
+  if (domain === STAFF_DOMAIN) return "STAFF";
+  return null;
+}
+
+/** Admins and (when enabled) demo accounts skip the UiTM email rule and verification. */
+export function isExemptEmail(email: string) {
+  return isAdminEmail(email) || (isDemoEmail(email) && demoLoginsEnabled());
+}
+
+/** Pages only signed-in, verified members can open. */
+export const MEMBER_PATHS = ["/services", "/siswarunner", "/siswapreneur", "/board"];

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bike, CalendarClock, GraduationCap, Megaphone, Search, ShoppingBag, Tag, Users } from "lucide-react";
+import { Bike, CalendarClock, GraduationCap, Lock, Megaphone, Search, ShoppingBag, Tag, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { Logo } from "./logo";
@@ -10,11 +10,14 @@ import { CartDrawer } from "./cart-drawer";
 const MAIN = [
   { href: "/products", label: "Shop", icon: ShoppingBag },
   { href: "/products?deals=1", label: "Deals", icon: Tag, className: "text-accent-600 hover:text-accent-700" },
+  { href: "/faculties", label: "Faculties", icon: GraduationCap },
+];
+// Shown only to signed-in UiTM members.
+const MEMBERS = [
   { href: "/services", label: "Services", icon: CalendarClock },
   { href: "/siswarunner", label: "SiswaRunner", icon: Bike },
   { href: "/siswapreneur", label: "Siswapreneur", icon: Users },
   { href: "/board", label: "Board", icon: Megaphone },
-  { href: "/faculties", label: "Faculties", icon: GraduationCap },
 ];
 
 export async function Header() {
@@ -67,6 +70,17 @@ export async function Header() {
               <m.icon className="h-4 w-4" /> {m.label}
             </Link>
           ))}
+          {session?.user ? (
+            MEMBERS.map((m) => (
+              <Link key={m.href} href={m.href} className="nav-link text-brand-700 hover:bg-brand-50">
+                <m.icon className="h-4 w-4" /> {m.label}
+              </Link>
+            ))
+          ) : (
+            <Link href="/register" className="nav-link ml-1 bg-brand-50 text-brand-700 ring-1 ring-brand-100 hover:bg-brand-100">
+              <Lock className="h-4 w-4" /> Unlock member features
+            </Link>
+          )}
           <span className="mx-2 h-5 w-px shrink-0 bg-slate-200" aria-hidden />
           {categories.map((c) => (
             <Link key={c.slug} href={`/products?category=${c.slug}`} className="nav-link text-slate-500">

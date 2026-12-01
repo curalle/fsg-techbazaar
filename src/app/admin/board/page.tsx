@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { kindInfo } from "@/lib/board";
 import { cn, timeAgo } from "@/lib/format";
 import { moderatePost } from "@/app/actions/admin";
+import { flagText } from "@/lib/moderation";
 
 const TABS = [
   { key: "visible", label: "On the board" },
@@ -50,6 +51,7 @@ export default async function AdminBoard({ searchParams }: { searchParams: Promi
                 </div>
                 <Link href={`/board/${p.id}`} className="mt-1 block truncate font-medium hover:text-brand-600">{p.title}</Link>
                 <p className="truncate text-xs text-slate-500">{p.author.name} · {p.author.email}</p>
+                {flagText(p.title, p.body).length > 0 && <p className="mt-1 text-xs font-medium text-rose-700">Check: {flagText(p.title, p.body).join(", ")}</p>}
               </div>
               <div className="flex shrink-0 gap-2">
                 {tab === "visible" ? (

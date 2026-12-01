@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Bike, CalendarClock, GraduationCap, MapPin, Megaphone, ShieldCheck, ShoppingBag, Store, Ticket, Users } from "lucide-react";
+import { ArrowRight, BadgeCheck, Bike, CalendarClock, GraduationCap, Lock, MapPin, Megaphone, ShieldCheck, ShoppingBag, Store, Ticket, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { cardSelect, publicProduct, publicService, savedIds } from "@/lib/queries";
 import { discountPercent, formatMoney } from "@/lib/format";
@@ -10,6 +10,7 @@ import { RiderAvatar } from "@/components/rider-card";
 import { Countdown } from "@/components/countdown";
 import { CategoryIcon } from "@/components/category-icon";
 import { NewsletterForm } from "@/components/newsletter-form";
+import { getSession } from "@/lib/auth";
 
 const QUICK = [
   { href: "/products", icon: ShoppingBag, title: "Shop", text: "Products by students", tone: "from-sky-400 to-brand-600" },
@@ -20,6 +21,7 @@ const QUICK = [
 
 export default async function HomePage() {
   const now = new Date();
+  const member = Boolean((await getSession())?.user);
   const [categories, deals, trending, newest, services, riders, posts, faculties, sellers, saved, counts] = await Promise.all([
     prisma.category.findMany({
       orderBy: { name: "asc" },
@@ -32,8 +34,8 @@ export default async function HomePage() {
       where: publicService, orderBy: [{ featured: "desc" }, { rating: "desc" }], take: 4,
       select: { id: true, slug: true, title: true, brand: true, price: true, images: true, rating: true, reviewCount: true, durationMins: true, location: true },
     }),
-    prisma.rider.findMany({ where: { status: "APPROVED" }, orderBy: [{ available: "desc" }, { createdAt: "asc" }], take: 3 }),
-    prisma.post.findMany({ where: { hidden: false }, orderBy: [{ pinned: "desc" }, { createdAt: "desc" }], take: 4, select: postCardSelect }),
+    member ? prisma.rider.findMany({ where: { status: "APPROVED" }, orderBy: [{ available: "desc" }, { createdAt: "asc" }], take: 3 }) : [],
+    member ? prisma.post.findMany({ where: { hidden: false }, orderBy: [{ pinned: "desc" }, { createdAt: "desc" }], take: 4, select: postCardSelect }) : [],
     prisma.faculty.findMany({ orderBy: { shortName: "asc" }, select: { slug: true, shortName: true, name: true } }),
     prisma.seller.findMany({
       where: { status: "APPROVED" },
@@ -90,10 +92,13 @@ export default async function HomePage() {
           </div>
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
             {QUICK.map((q) => (
-              <Link key={q.href} href={q.href} className="group rounded-3xl bg-white/10 p-5 ring-1 ring-white/15 backdrop-blur transition duration-200 hover:-translate-y-1 hover:bg-white/15 hover:ring-white/30 active:scale-[.98]">
+              <Link key={q.href} href={member || q.href === "/products" ? q.href : `/register?callbackUrl=${q.href}`} className="group relative rounded-3xl bg-white/10 p-5 ring-1 ring-white/15 backdrop-blur transition duration-200 hover:-translate-y-1 hover:bg-white/15 hover:ring-white/30 active:scale-[.98]">
                 <span className={`grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br ${q.tone} shadow-lg transition group-hover:scale-110`}>
                   <q.icon className="h-6 w-6" />
                 </span>
+                {!member && q.href !== "/products" && (
+                  <span className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium"><Lock className="h-3 w-3" /> Members</span>
+                )}
                 <p className="mt-4 font-semibold">{q.title}</p>
                 <p className="text-sm text-brand-200">{q.text}</p>
                 <ArrowRight className="mt-3 h-4 w-4 text-brand-200 transition group-hover:translate-x-1 group-hover:text-white" />
@@ -135,7 +140,7 @@ export default async function HomePage() {
           {categories.map((c) => (
             <Link
               key={c.id}
-              href={c.slug === "services" ? "/services" : `/products?category=${c.slug}`}
+              href={c.slug === "services" ? (member ? "/services" : "/register?callbackUrl=/services") : `/products?category=${c.slug}`}
               className="group flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white p-5 text-center transition duration-200 hover:-translate-y-1 hover:border-brand-300 hover:shadow-card active:scale-[.97]"
             >
               <span className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-brand-50 to-brand-100 text-brand-600 transition group-hover:from-brand-500 group-hover:to-brand-700 group-hover:text-white">
@@ -195,7 +200,9 @@ export default async function HomePage() {
       </section>
 
       {/* Services */}
-      {services.length > 0 && (
+      {!member && <MembersTeaser />}
+
+      {member && services.length > 0 && (
         <section className="bg-gradient-to-b from-violet-50/70 to-transparent py-14">
           <div className="mx-auto max-w-7xl px-4">
             <SectionHead title="Book a student service" subtitle="Pick a time slot and pay the provider at your appointment" href="/services" />
@@ -207,6 +214,7 @@ export default async function HomePage() {
       )}
 
       {/* SiswaRunner + Siswapreneur */}
+      {member && (
       <section className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-4 py-6 lg:grid-cols-2">
         <div className="relative overflow-hidden rounded-3xl bg-slate-900 p-6 text-white sm:p-8">
           <p className="flex items-center gap-2 text-sm font-semibold text-emerald-300"><Bike className="h-4 w-4" /> SiswaRunner</p>
@@ -246,8 +254,10 @@ export default async function HomePage() {
           <Link href="/siswapreneur" className="btn mt-6 bg-white text-accent-700 hover:bg-amber-50">Join Siswapreneur <ArrowRight className="h-4 w-4" /></Link>
         </div>
       </section>
+      )}
 
       {/* Board + faculties */}
+      {member && (
       <section className="mx-auto max-w-7xl px-4 py-14">
         <SectionHead title="Student board" subtitle="Ads, events, lost & found and official notices" href="/board" />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -267,9 +277,10 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* New arrivals */}
-      <section className="mx-auto max-w-7xl px-4">
+      <section className={`mx-auto max-w-7xl px-4 ${member ? "" : "pt-14"}`}>
         <SectionHead title="Just listed" href="/products?sort=newest" />
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
           {newest.map((p) => (
@@ -315,6 +326,45 @@ export default async function HomePage() {
         </div>
       </section>
     </>
+  );
+}
+
+const PERKS = [
+  { icon: CalendarClock, title: "Book student services", text: "Tutors, repairs, photographers and more, by appointment." },
+  { icon: Bike, title: "SiswaRunner riders", text: "Message a student rider for food, parcels and rides." },
+  { icon: Users, title: "Siswapreneur", text: "Get your own code and earn from every friend's order." },
+  { icon: Megaphone, title: "Student board", text: "Ads, events, lost & found and official notices." },
+];
+
+/** Shown to visitors instead of the members-only sections. */
+function MembersTeaser() {
+  return (
+    <section className="mx-auto max-w-7xl px-4">
+      <div className="overflow-hidden rounded-3xl border border-brand-100 bg-gradient-to-br from-brand-50 via-white to-amber-50 p-6 sm:p-10">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-md">
+            <p className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-3 py-1 text-xs font-semibold text-white"><Lock className="h-3.5 w-3.5" /> For UiTM students & staff</p>
+            <h2 className="mt-4 text-3xl font-bold tracking-tight">Unlock the campus side of FSG</h2>
+            <p className="mt-2 text-slate-600">Sign up with your UiTM email to book services, contact riders, earn as a Siswapreneur and join the student board. We keep members&apos; details private to members.</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/register" className="btn-primary">Join with UiTM email</Link>
+              <Link href="/login" className="btn-secondary">Sign in</Link>
+            </div>
+          </div>
+          <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-2xl">
+            {PERKS.map((p) => (
+              <div key={p.title} className="card card-hover flex gap-3 p-4">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-600 text-white"><p.icon className="h-5 w-5" /></span>
+                <span>
+                  <span className="block font-semibold">{p.title}</span>
+                  <span className="block text-sm text-slate-500">{p.text}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 

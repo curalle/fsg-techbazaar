@@ -7,11 +7,12 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser(["ADMIN"], "/admin");
-  const [sellers, products, payouts, riders] = await Promise.all([
+  const [sellers, products, payouts, riders, unverified] = await Promise.all([
     prisma.seller.count({ where: { status: "PENDING" } }),
     prisma.product.count({ where: { status: "PENDING" } }),
     prisma.payout.count({ where: { status: { in: ["PENDING", "FAILED"] } } }),
     prisma.rider.count({ where: { status: "PENDING" } }),
+    prisma.user.count({ where: { emailVerified: null } }),
   ]);
   return (
     <DashboardShell
@@ -20,6 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       user={user}
       nav={[
         { href: "/admin", label: "Overview", icon: "analytics", exact: true },
+        { href: "/admin/members", label: "Members", icon: "users", badge: unverified },
         { href: "/admin/sellers", label: "Sellers", icon: "sellers", badge: sellers },
         { href: "/admin/products", label: "Listing approvals", icon: "products", badge: products },
         { href: "/admin/orders", label: "Orders", icon: "orders" },

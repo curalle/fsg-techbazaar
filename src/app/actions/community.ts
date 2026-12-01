@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getSession, requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import type { FormState } from "@/components/forms/action-form";
+import { rateLimit, TOO_MANY } from "@/lib/rate-limit";
 
 const photo = z
   .string()
@@ -114,6 +115,7 @@ export async function createPost(_: FormState, form: FormData): Promise<FormStat
   if (!parsed.success) return { error: first(parsed.error) };
   const d = parsed.data;
   if (d.kind === "NOTICE" && user.role !== "ADMIN") return { error: "Only the admin can post official notices." };
+  if (!(await rateLimit(`post:${user.id}`, 10, 86400))) return { error: "You've reached today's limit of 10 posts. Please try again tomorrow." };
   const recent = await prisma.post.count({ where: { authorId: user.id, createdAt: { gt: new Date(Date.now() - 6e4) } } });
   if (recent >= 2) return { error: "You're posting very fast. Please wait a minute." };
   const faculty = d.facultyId ? await prisma.faculty.findUnique({ where: { id: d.facultyId } }) : null;
@@ -131,6 +133,7 @@ export async function createPost(_: FormState, form: FormData): Promise<FormStat
 export async function replyToPost(_: FormState, form: FormData): Promise<FormState> {
   const session = await getSession();
   if (!session?.user) return { error: "Please sign in to reply." };
+  if (!(await rateLimit(`reply:${session.user.id}`, 20, 600))) return { error: TOO_MANY };
   const parsed = z.object({ postId: z.string(), body: z.string().trim().min(2, "Write a reply first").max(2000) }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: first(parsed.error) };
   const post = await prisma.post.findFirst({ where: { id: parsed.data.postId, hidden: false } });

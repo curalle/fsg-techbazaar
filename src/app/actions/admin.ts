@@ -219,3 +219,13 @@ export async function moderatePost(form: FormData) {
   revalidatePath("/board", "layout");
   revalidatePath("/admin/board");
 }
+
+/* ---------- Members ---------- */
+
+export async function verifyMember(form: FormData) {
+  await admin();
+  const { id } = z.object({ id: z.string() }).parse(Object.fromEntries(form));
+  await prisma.user.updateMany({ where: { id, emailVerified: null }, data: { emailVerified: new Date() } });
+  await prisma.emailToken.deleteMany({ where: { userId: id } });
+  revalidatePath("/admin", "layout");
+}

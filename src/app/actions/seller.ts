@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getSession, requireSeller } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/format";
+import { rateLimit } from "@/lib/rate-limit";
 import { productSchema, sellerRegisterSchema } from "@/lib/validators";
 
 export async function registerSeller(_: { error: string }, form: FormData) {
@@ -36,6 +37,7 @@ export type ProductFormState = { error: string; fieldErrors?: Record<string, str
 
 export async function saveProduct(productId: string | null, payload: unknown): Promise<ProductFormState> {
   const { seller } = await requireSeller();
+  if (!(await rateLimit(`listing:${seller.id}`, 60, 86400))) return { error: "You've saved a lot of listings today. Please try again tomorrow." } as ProductFormState;
   const parsed = productSchema.safeParse(payload);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};

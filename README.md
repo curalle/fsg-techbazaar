@@ -6,6 +6,12 @@ The FSG student marketplace: students buy and sell innovative products (tech, sk
 
 ## Features
 
+### UiTM members only
+- Sign-up is for UiTM students and staff: they choose Student or Staff, enter their student (matric) or staff number, and use their university email (`@student.uitm.edu.my` or `@uitm.edu.my`). A link sent to that email must be opened before they can sign in. Emails in `ADMIN_EMAILS` are exempt.
+- Visitors can browse and buy products and read faculty info. Services, SiswaRunner, Siswapreneur and the Student board only appear after signing in; visitors see a "join with UiTM email" teaser instead.
+- Privacy: reviewers' surnames are shortened for the public ("Aisyah R."), rider phone numbers and board contact details are members-only, and student/staff numbers are visible to the admin only.
+- Admin → **Members** lists everyone with their type, number and verification status, and can verify someone by hand.
+
 ### Student marketplace
 - **Categories:** Tech Products, Skincare & Beauty, Household, Food & Drinks, Fashion, Books & Stationery, Handmade & Crafts, and Services
 - **Sellers post their own listings**, which wait for admin approval before they appear. Editing the title, description, photos or category of a live listing sends it back for review; price, stock and postage edits stay live.
@@ -51,6 +57,10 @@ The FSG student marketplace: students buy and sell innovative products (tech, sk
 - Platform commission rate
 
 ### Security
+- Rate limits (stored in Postgres, so they work on serverless) on sign-in, sign-up, verification emails, checkout, uploads, order tracking, board posts, bookings and Siswapreneur clicks
+- Security headers on every page: Content-Security-Policy, HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy
+- New and changed listings go to admin review, and listings mentioning vapes, alcohol, weapons, drugs, fake goods, exam/assignment cheating, gambling or money scams are flagged for the admin
+- Uploaded files are checked to be real JPG/PNG/WebP images; sessions expire after 7 days; passwords need letters and numbers
 - Role-based access (customer, seller, admin) enforced in middleware **and** on every server page and action
 - Sellers can only see and change their own products and orders
 - Zod validation on every API route and server action
@@ -118,9 +128,10 @@ Pay with the test card `4242 4242 4242 4242`, any future expiry and any CVC.
 ## Deploying to Vercel
 1. Push this repo to GitHub and import it in Vercel.
 2. Add a Postgres database (Neon via Vercel → Storage) and set `NEXTAUTH_SECRET` and `ADMIN_EMAILS` (your email) in Vercel → Settings → Environment Variables. The first deploy creates the tables and loads the demo catalogue automatically.
-3. Optional, for photo upload: in Vercel → Storage, create a **Blob** store and connect it to the project. This adds `BLOB_READ_WRITE_TOKEN`; redeploy. Without it, sellers paste image links instead.
-4. Sign up on the live site with the email in `ADMIN_EMAILS`; that account becomes the admin. The seeded demo accounts can't sign in on a live site unless you set `NEXT_PUBLIC_SHOW_DEMO_LOGINS=true`.
-5. In Stripe → Developers → Webhooks, add `https://YOUR-DOMAIN/api/webhooks/stripe` with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `account.updated`, `charge.refunded`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
+3. **Verification emails (needed for sign-ups):** the site sends the UiTM verification link by SMTP. The easiest option is a Gmail account: turn on 2-Step Verification, create an **App password** (Google Account → Security → App passwords), then add these Vercel environment variables and redeploy: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER=<the gmail address>`, `SMTP_PASS=<the 16-letter app password>`, and optionally `MAIL_FROM="FSG TechBazaar <the gmail address>"`. Until this is set, new members wait in Admin → Members for you to verify them.
+4. Optional, for photo upload: in Vercel → Storage, create a **Blob** store and connect it to the project. This adds `BLOB_READ_WRITE_TOKEN`; redeploy. Without it, sellers paste image links instead.
+5. Sign up on the live site with the email in `ADMIN_EMAILS`; that account becomes the admin. The seeded demo accounts can't sign in on a live site unless you set `NEXT_PUBLIC_SHOW_DEMO_LOGINS=true`.
+6. In Stripe → Developers → Webhooks, add `https://YOUR-DOMAIN/api/webhooks/stripe` with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `account.updated`, `charge.refunded`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
 
 Each deploy runs `prisma db push`, then `prisma/seed.ts --if-empty` and `prisma/sync.ts`. The sync step is safe to repeat: it moves products from the old electronics categories into Tech Products and adds the student categories and demo content (stores, services, riders, faculties, vouchers, posts) if they are missing. Set `SKIP_DEMO_CONTENT=true` to add only the categories.
 

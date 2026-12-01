@@ -11,4 +11,10 @@ export default withAuth(
   { pages: { signIn: "/login" } },
 );
 
-export const config = { matcher: ["/seller/:path*", "/admin/:path*", "/account/:path*", "/wishlist"] };
+// Admin, seller and account pages need a session, and so do the members-only campus features.
+export const config = {
+  matcher: [
+    "/seller/:path*", "/admin/:path*", "/account/:path*", "/wishlist",
+    "/services", "/services/:path*", "/siswarunner", "/siswarunner/:path*", "/siswapreneur", "/siswapreneur/:path*", "/board", "/board/:path*",
+  ],
+};

@@ -2,17 +2,49 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { registerSchema } from "@/lib/validators";
-import { demoLoginsEnabled, isAdminEmail, isDemoEmail } from "@/lib/access";
+import { STAFF_DOMAIN, STUDENT_DOMAIN, demoLoginsEnabled, isAdminEmail, isDemoEmail, memberTypeForEmail } from "@/lib/access";
+import { clientIp, rateLimit, TOO_MANY } from "@/lib/rate-limit";
+import { sendVerification } from "@/lib/verification";
+
+const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
 export async function POST(req: Request) {
+  if (!(await rateLimit(`register:${await clientIp(req.headers)}`, 5, 3600))) return fail(TOO_MANY, 429);
   const parsed = registerSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
-  const { name, email, password } = parsed.data;
-  if (isDemoEmail(email) && !demoLoginsEnabled()) {
-    return NextResponse.json({ error: "Please use a real email address" }, { status: 400 });
+  if (!parsed.success) return fail(parsed.error.issues[0].message);
+  const { name, email, password, memberNo } = parsed.data;
+
+  const admin = isAdminEmail(email);
+  if (isDemoEmail(email) && !demoLoginsEnabled()) return fail("Please use your UiTM email address");
+
+  // Everyone except the admin signs up with a UiTM email that matches their student/staff choice.
+  const memberType = memberTypeForEmail(email);
+  if (!admin) {
+    if (!memberType) return fail(`Use your UiTM email: @${STUDENT_DOMAIN} for students or @${STAFF_DOMAIN} for staff`);
+    if (parsed.data.memberType && parsed.data.memberType !== memberType) {
+      return fail(memberType === "STUDENT" ? "That's a student email. Choose Student above." : "That's a staff email. Choose Staff above.");
+    }
+    if (!memberNo) return fail(memberType === "STUDENT" ? "Enter your student (matric) number" : "Enter your staff number");
+    if (memberType === "STUDENT" && !/^\d{10}$/.test(memberNo)) return fail("Student numbers have 10 digits, e.g. 2023123456");
+    if (memberType === "STAFF" && !/^[A-Z0-9]{4,12}$/.test(memberNo)) return fail("Enter a valid staff number (letters and numbers only)");
+    if (await prisma.user.findFirst({ where: { memberType, memberNo } })) {
+      return fail(`An account already uses this ${memberType === "STUDENT" ? "student" : "staff"} number. Sign in, or contact the admin if this is a mistake.`, 409);
+    }
   }
+
   const exists = await prisma.user.findUnique({ where: { email } });
-  if (exists) return NextResponse.json({ error: "An account with this email already exists" }, { status: 409 });
-  await prisma.user.create({ data: { name, email, passwordHash: await bcrypt.hash(password, 10), role: isAdminEmail(email) ? "ADMIN" : "CUSTOMER" } });
-  return NextResponse.json({ ok: true }, { status: 201 });
+  if (exists) return fail("An account with this email already exists. Try signing in.", 409);
+
+  const user = await prisma.user.create({
+    data: {
+      name, email, passwordHash: await bcrypt.hash(password, 12),
+      role: admin ? "ADMIN" : "CUSTOMER",
+      memberType,
+      memberNo: memberType ? memberNo ?? null : null,
+      emailVerified: admin ? new Date() : null,
+    },
+  });
+  if (admin) return NextResponse.json({ ok: true, verify: false }, { status: 201 });
+  const sent = await sendVerification(user);
+  return NextResponse.json({ ok: true, verify: true, sent }, { status: 201 });
 }
