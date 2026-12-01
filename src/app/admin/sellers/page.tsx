@@ -28,7 +28,7 @@ export default async function AdminSellers({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <div className="flex flex-wrap gap-2">
         {TABS.map((t) => (
-          <Link key={t} href={`/admin/sellers?status=${t}`} className={`rounded-full px-3 py-1.5 text-sm font-medium ${tab === t ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>
+          <Link key={t} href={`/admin/sellers?status=${t}`} className={`chip ${tab === t ? "chip-active" : ""}`}>
             {t.charAt(0) + t.slice(1).toLowerCase()}
           </Link>
         ))}

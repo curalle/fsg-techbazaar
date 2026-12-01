@@ -254,6 +254,7 @@ export function ProductForm({
         </section>
       )}
 
+      {!isService && (
       <section className="card space-y-3 p-6">
         <div>
           <h3 className="font-semibold">Siswapreneur commission</h3>
@@ -265,6 +266,7 @@ export function ProductForm({
         </div>
         <Err k="affiliatePercent" />
       </section>
+      )}
 
       {!isService && (
         <section className="card space-y-4 p-6">
@@ -307,7 +309,7 @@ export function ProductForm({
 
       <div className="sticky bottom-0 -mx-4 flex justify-end gap-3 border-t border-slate-200 bg-white/90 px-4 py-4 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border">
         <button type="button" disabled={pending} onClick={() => submit("DRAFT")} className="btn-secondary">Save as draft</button>
-        <button disabled={pending} className="btn-primary">{pending ? "Saving…" : product?.status === "ACTIVE" ? "Save changes" : "Publish now"}</button>
+        <button disabled={pending} className="btn-primary">{pending ? "Saving…" : product?.status === "ACTIVE" ? "Save changes" : "Submit for approval"}</button>
       </div>
     </form>
   );

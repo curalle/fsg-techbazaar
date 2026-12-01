@@ -103,15 +103,15 @@ export const PRODUCTS: P[] = [
 ];
 
 export const SERVICES = [
-  { seller: "tutor", title: "Calculus & Statistics Tutoring (1 hour)", price: 25, duration: 60, location: "Library Level 2, Discussion Room 4", aff: 0.1,
+  { seller: "tutor", title: "Calculus & Statistics Tutoring (1 hour)", price: 25, duration: 60, location: "Library Level 2, Discussion Room 4",
     desc: "One-to-one help from a Dean's List senior. Bring your tutorial questions.", hours: [[1, 14, 18], [2, 14, 18], [3, 14, 18], [4, 14, 18]] },
-  { seller: "tutor", title: "Resume & LinkedIn Review", price: 20, duration: 30, location: "Online (Google Meet)", aff: 0.1,
+  { seller: "tutor", title: "Resume & LinkedIn Review", price: 20, duration: 30, location: "Online (Google Meet)",
     desc: "Get your resume ready for internship applications. Includes a written checklist.", hours: [[1, 20, 22], [3, 20, 22], [6, 10, 13]] },
-  { seller: "fixit", title: "Phone Screen Replacement", price: 40, duration: 60, location: "Block C, Room C-2-11", aff: 0.05,
+  { seller: "fixit", title: "Phone Screen Replacement", price: 40, duration: 60, location: "Block C, Room C-2-11",
     desc: "Labour charge. Part cost is quoted after checking your model. Most repairs done the same day.", hours: [[1, 10, 17], [2, 10, 17], [3, 10, 17], [4, 10, 17], [5, 10, 12]] },
-  { seller: "fixit", title: "Graduation Photoshoot (1 hour)", price: 80, duration: 60, location: "Around campus", aff: 0.1, featured: true,
+  { seller: "fixit", title: "Graduation Photoshoot (1 hour)", price: 80, duration: 60, location: "Around campus", featured: true,
     desc: "20 edited photos in 3 days. Group shoots welcome (up to 4 people).", hours: [[6, 8, 18], [0, 8, 18]] },
-  { seller: "fixit", title: "Student Haircut", price: 12, duration: 30, location: "Hostel B common room", aff: 0.05,
+  { seller: "fixit", title: "Student Haircut", price: 12, duration: 30, location: "Hostel B common room",
     desc: "Fades, trims and basic styling by a trained student barber.", hours: [[0, 20, 23], [2, 20, 23], [4, 20, 23], [5, 15, 18]] },
 ];
 
@@ -215,7 +215,7 @@ export async function installStudentDemo(prisma: PrismaClient, passwordHash: str
       data: {
         type: "SERVICE", title: sv.title, slug: s, brand: SELLERS.find((x) => x.key === sv.seller)!.store, description: sv.desc,
         categoryId: categories.get("services")!, sellerId: sellerIds.get(sv.seller)!, price: sv.price * 100, images: art("services", j),
-        stock: 0, shippingFee: 0, status: "ACTIVE", durationMins: sv.duration, location: sv.location, affiliateRate: sv.aff,
+        stock: 0, shippingFee: 0, status: "ACTIVE", durationMins: sv.duration, location: sv.location, affiliateRate: 0,
         featured: Boolean((sv as { featured?: boolean }).featured),
         availability: { create: sv.hours.map(([weekday, from, to]) => ({ weekday, startMin: from * 60, endMin: to * 60 })) },
       },

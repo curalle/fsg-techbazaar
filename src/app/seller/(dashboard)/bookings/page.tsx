@@ -3,7 +3,7 @@ import type { BookingStatus } from "@prisma/client";
 import { MessageCircle, Phone } from "lucide-react";
 import { requireSeller } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, waLink } from "@/lib/format";
 import { formatSlot } from "@/lib/booking";
 import { StatusBadge } from "@/components/status-badge";
 import { updateBooking } from "@/app/actions/bookings";
@@ -15,7 +15,7 @@ const TABS: { key: BookingStatus | "UPCOMING" | "ALL"; label: string }[] = [
   { key: "ALL", label: "All" },
 ];
 
-const wa = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "").replace(/^0/, "60")}`;
+const wa = (phone: string) => waLink(phone);
 
 export default async function SellerBookings({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { seller } = await requireSeller();
@@ -46,7 +46,7 @@ export default async function SellerBookings({ searchParams }: { searchParams: P
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {TABS.map((t) => (
-            <Link key={t.key} href={`/seller/bookings?tab=${t.key}`} className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${tab === t.key ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300"}`}>
+            <Link key={t.key} href={`/seller/bookings?tab=${t.key}`} className={`chip ${tab === t.key ? "chip-active" : ""}`}>
               {t.label}{t.key === "PENDING" && pendingCount > 0 && <span className="ml-1.5 rounded-full bg-accent-500 px-1.5 text-[11px] text-white">{pendingCount}</span>}
             </Link>
           ))}

@@ -60,7 +60,7 @@ export async function saveProduct(productId: string | null, payload: unknown): P
     type: d.type,
     shippingFee: isService ? 0 : toMinor(d.shippingFee) ?? 0,
     pickupAvailable: isService ? false : d.pickupAvailable,
-    affiliateRate: Math.round(d.affiliatePercent * 10) / 1000,
+    affiliateRate: isService ? 0 : Math.round(d.affiliatePercent * 10) / 1000,
     durationMins: isService ? d.durationMins : null,
     location: isService ? d.location : null,
     price,
@@ -68,15 +68,21 @@ export async function saveProduct(productId: string | null, payload: unknown): P
     images: d.images,
     specs: d.specs,
     stock,
-    status: d.status,
+    status: d.status === "ACTIVE" ? ("PENDING" as const) : ("DRAFT" as const),
   };
+  let outcome = d.status === "ACTIVE" ? "review" : "draft";
 
   if (productId) {
     const existing = await prisma.product.findFirst({ where: { id: productId, sellerId: seller.id } });
     if (!existing) return { error: "Product not found" };
     await prisma.$transaction(async (tx) => {
-      // Sellers publish directly. A listing hidden by an admin stays hidden.
-      const status = existing.status === "REJECTED" ? "REJECTED" : d.status;
+      // New or resubmitted listings wait for admin approval. A live listing stays live for stock, price and postage
+      // edits, but goes back to review when its title, description, photos or category change.
+      const contentChanged =
+        existing.title !== data.title || existing.description !== data.description ||
+        existing.categoryId !== data.categoryId || existing.images.join("|") !== data.images.join("|");
+      const status = d.status === "DRAFT" ? "DRAFT" : existing.status === "ACTIVE" && !contentChanged ? "ACTIVE" : "PENDING";
+      outcome = status === "ACTIVE" ? "live" : status === "PENDING" ? "review" : "draft";
       await tx.product.update({ where: { id: productId }, data: { ...data, status } });
       await tx.serviceAvailability.deleteMany({ where: { productId } });
       if (availability.length) await tx.serviceAvailability.createMany({ data: availability.map((a) => ({ ...a, productId })) });
@@ -102,7 +108,7 @@ export async function saveProduct(productId: string | null, payload: unknown): P
     });
   }
   revalidatePath("/seller/products");
-  redirect(`/seller/products?saved=${d.status === "ACTIVE" ? "live" : "draft"}`);
+  redirect(`/seller/products?saved=${outcome}`);
 }
 
 export async function deleteProduct(form: FormData) {
@@ -126,9 +132,13 @@ const fulfilSchema = z.object({
 export async function updateFulfillment(form: FormData) {
   const { seller } = await requireSeller();
   const d = fulfilSchema.parse(Object.fromEntries(form));
-  const item = await prisma.orderItem.findFirst({ where: { id: d.itemId, sellerId: seller.id, order: { status: "PAID" } } });
+  const item = await prisma.orderItem.findFirst({ where: { id: d.itemId, sellerId: seller.id, order: { status: "PAID" } }, include: { order: { select: { deliveryMethod: true } } } });
   if (!item) return;
-  if (d.action === "ship" && item.fulfillmentStatus === "PAID") {
+  const pickup = item.order.deliveryMethod === "PICKUP";
+  if (d.action === "deliver" && pickup && item.fulfillmentStatus === "PAID") {
+    // Campus pickup: the buyer collected it in person, so it goes straight to delivered.
+    await prisma.orderItem.update({ where: { id: item.id }, data: { fulfillmentStatus: "DELIVERED", shippedAt: new Date(), deliveredAt: new Date() } });
+  } else if (d.action === "ship" && item.fulfillmentStatus === "PAID" && !pickup) {
     await prisma.orderItem.update({
       where: { id: item.id },
       data: { fulfillmentStatus: "SHIPPED", shippedAt: new Date(), carrier: d.carrier || null, trackingNumber: d.trackingNumber || null },

@@ -20,8 +20,8 @@ async function main() {
     console.log(`Moved ${moved.count} products into Tech Products and removed ${legacy.length} old categories.`);
   }
 
-  // Listings waiting for approval in the old flow are published, since sellers now post directly.
-  await prisma.product.updateMany({ where: { status: "PENDING" }, data: { status: "ACTIVE" } });
+  // Services are paid at the appointment, so Siswapreneur commission only applies to products.
+  await prisma.product.updateMany({ where: { type: "SERVICE", affiliateRate: { gt: 0 } }, data: { affiliateRate: 0 } });
 
   const hasStudentDemo = await prisma.product.count({ where: { type: "SERVICE" } });
   if (process.env.SKIP_DEMO_CONTENT === "true") {

@@ -7,8 +7,8 @@ import { formatMoney } from "@/lib/format";
 import { StatusBadge } from "@/components/status-badge";
 import { deleteProduct } from "@/app/actions/seller";
 
-const TABS: (ProductStatus | "ALL")[] = ["ALL", "ACTIVE", "DRAFT", "REJECTED"];
-const TAB_LABEL: Record<string, string> = { ALL: "All", ACTIVE: "Live", DRAFT: "Drafts", REJECTED: "Hidden by admin" };
+const TABS: (ProductStatus | "ALL")[] = ["ALL", "ACTIVE", "PENDING", "DRAFT", "REJECTED"];
+const TAB_LABEL: Record<string, string> = { ALL: "All", ACTIVE: "Live", PENDING: "Waiting for approval", DRAFT: "Drafts", REJECTED: "Rejected" };
 
 export default async function SellerProducts({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; saved?: string }> }) {
   const { seller } = await requireSeller();
@@ -24,14 +24,18 @@ export default async function SellerProducts({ searchParams }: { searchParams: P
     <div className="space-y-6">
       {sp.saved && (
         <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 ring-1 ring-emerald-200">
-          {sp.saved === "draft" ? "Saved as a draft. Publish it when you're ready." : "Saved. Your listing is live in the store now."}
+          {sp.saved === "draft"
+            ? "Saved as a draft. Submit it when you're ready."
+            : sp.saved === "review"
+              ? "Submitted! The admin will review your listing, usually within a day. It appears in the shop once approved."
+              : "Saved. Your listing is still live in the shop."}
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {TABS.map((t) => (
             <Link key={t} href={`/seller/products${t === "ALL" ? "" : `?status=${t}`}`}
-              className={`rounded-full px-3 py-1.5 text-sm font-medium ${status === t ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>
+              className={`chip ${status === t ? "chip-active" : ""}`}>
               {TAB_LABEL[t]}
             </Link>
           ))}

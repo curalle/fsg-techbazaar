@@ -10,7 +10,6 @@ import { hoursSummary, openSlots } from "@/lib/booking";
 import { Gallery } from "@/components/gallery";
 import { Stars } from "@/components/stars";
 import { BookingWidget } from "@/components/booking-widget";
-import { ShareButton } from "@/components/share-button";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -28,11 +27,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function ServicePage({ params }: Params) {
   const s = await load((await params).slug);
   if (!s) notFound();
-  const [session, days, affiliate] = await Promise.all([
-    getSession(),
-    openSlots(s.id),
-    getSession().then((ss) => (ss?.user ? prisma.affiliate.findUnique({ where: { userId: ss.user.id } }) : null)),
-  ]);
+  const [session, days] = await Promise.all([getSession(), openSlots(s.id)]);
   const own = session?.user.id === s.seller.userId;
 
   return (
@@ -61,9 +56,6 @@ export default async function ServicePage({ params }: Params) {
               <BookingWidget productId={s.id} days={days} signedIn={Boolean(session?.user)} callbackUrl={`/services/${s.slug}`} />
             )}
           </div>
-          {affiliate?.status === "ACTIVE" && s.affiliateRate > 0 && (
-            <div className="mt-4"><ShareButton code={affiliate.code} path={`/services/${s.slug}`} rate={s.affiliateRate} /></div>
-          )}
           <div className="card mt-6 flex items-center gap-4 p-4">
             <span className="grid h-12 w-12 place-items-center rounded-xl bg-slate-900 text-lg font-bold text-white">{s.seller.storeName.slice(0, 1)}</span>
             <div className="min-w-0 flex-1">

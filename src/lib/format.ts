@@ -30,3 +30,20 @@ export function discountPercent(price: number, compareAt?: number | null) {
 export function cn(...classes: (string | false | null | undefined)[]) {
   return classes.filter(Boolean).join(" ");
 }
+
+/** WhatsApp chat link for a Malaysian number written like "012-345 6789" or "+60 12-345 6789". */
+export function waLink(phone: string, text?: string) {
+  const digits = phone.replace(/\D/g, "").replace(/^0/, "60");
+  return `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+}
+
+export function telLink(phone: string) {
+  return `tel:${phone.replace(/[^\d+]/g, "")}`;
+}
+
+export function timeAgo(d: Date | string) {
+  const s = Math.max(1, Math.round((Date.now() - new Date(d).getTime()) / 1000));
+  const units: [number, string][] = [[31536000, "y"], [2592000, "mo"], [604800, "w"], [86400, "d"], [3600, "h"], [60, "m"]];
+  for (const [n, u] of units) if (s >= n) return `${Math.floor(s / n)}${u} ago`;
+  return "just now";
+}
