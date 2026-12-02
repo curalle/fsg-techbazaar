@@ -31,7 +31,7 @@ const button = (href: string, label: string) =>
 function layout(opts: { heading: string; bodyHtml: string; cta?: { href: string; label: string }; footerHtml?: string }) {
   return `<!doctype html><html><body style="margin:0;background:#f1f5f9">
 <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px 16px;color:#0f172a">
-  <table role="presentation" style="margin:0 0 16px;border-collapse:collapse"><tr><td style="padding:0 10px 0 0"><img src="${BASE_URL}/brand/logo-mark-96.png" width="36" height="36" alt="" style="display:block;border:0"></td><td style="line-height:1"><div style="font-size:10px;font-weight:700;letter-spacing:.24em;color:#64748b">FSG</div><div style="font-size:20px;font-weight:900;letter-spacing:.02em;color:#1d53f1;margin-top:2px">LOKA</div></td></tr></table>
+  <table role="presentation" style="margin:0 0 16px;border-collapse:collapse"><tr><td style="padding:0 8px 0 0"><img src="${BASE_URL}/brand/logo-mark-96.png" width="36" height="36" alt="" style="display:block;border:0"></td><td style="line-height:1"><div style="font-size:11px;line-height:1;font-weight:700;letter-spacing:.2em;color:#64748b">FSG</div><div style="font-size:22px;line-height:1;font-weight:900;letter-spacing:.02em;color:#1d53f1;margin-top:-1px">LOKA</div></td></tr></table>
   <div style="background:#fff;border-radius:16px;padding:24px;border:1px solid #e2e8f0">
     <h1 style="margin:0 0 12px;font-size:20px">${esc(opts.heading)}</h1>
     ${opts.bodyHtml}
