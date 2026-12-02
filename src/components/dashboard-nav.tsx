@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Bike, Boxes, CalendarCheck, GraduationCap, Megaphone, Ticket, UserRoundCheck, CreditCard, LayoutDashboard, Package, Percent, Settings, ShoppingCart, Store, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, Bike, Boxes, CalendarCheck, GraduationCap, Megaphone, Ticket, UserRoundCheck, CreditCard, LayoutDashboard, Mail, Package, Percent, Settings, ShoppingCart, Store, Users, type LucideIcon } from "lucide-react";
 
 const ICONS: Record<string, LucideIcon> = {
   dashboard: LayoutDashboard,
@@ -21,6 +21,7 @@ const ICONS: Record<string, LucideIcon> = {
   affiliates: UserRoundCheck,
   board: Megaphone,
   faculties: GraduationCap,
+  mail: Mail,
 };
 
 export type NavItem = { href: string; label: string; icon: string; exact?: boolean; badge?: number };

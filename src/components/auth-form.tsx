@@ -162,6 +162,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
               className="input" autoComplete={mode === "login" ? "current-password" : "new-password"} />
             {mode === "register" && <p className="mt-1 text-xs text-slate-500">At least 8 characters, with letters and numbers. Don&apos;t reuse a password from another site.</p>}
           </div>
+          {mode === "register" && (
+            <p className="text-xs text-slate-500">We&apos;ll email you about your orders and bookings, plus announcements and a weekly new-products email. You can turn off the last two at any time in Email settings or with the link in each email.</p>
+          )}
           {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">{error}</p>}
           {unverified && (
             <div className="text-sm">

@@ -46,6 +46,7 @@ export function AccountMenu({ user }: { user: U }) {
           </div>
           <Link href="/account/orders" className="menu-item">My orders</Link>
           <Link href="/account/bookings" className="menu-item">My bookings</Link>
+          <Link href="/account/notifications" className="menu-item">Email settings</Link>
           <Link href="/wishlist" className="menu-item">Wishlist</Link>
           {user.member && (
             <>

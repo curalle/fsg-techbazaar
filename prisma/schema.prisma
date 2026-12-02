@@ -104,6 +104,9 @@ model User {
   emailVerified DateTime?
   memberType    MemberType?
   memberNo      String? // student matric number or staff number
+  // Marketing emails (PDPA: users can turn these off; order/booking emails always go out).
+  emailAnnouncements Boolean @default(true)
+  emailWeekly        Boolean @default(true)
   emailTokens   EmailToken[]
   id            String         @id @default(cuid())
   name          String
@@ -271,6 +274,8 @@ model Order {
   shippingName          String?
   shippingAddress       Json?
   paidAt                DateTime?
+  paymentUrl            String? // hosted payment page, for "payment pending" reminders
+  remindedAt            DateTime?
   createdAt             DateTime       @default(now())
   items                 OrderItem[]
   payouts               Payout[]
@@ -323,6 +328,42 @@ model PlatformSetting {
   commissionRate Float  @default(0.1)
   shippingFlat   Int    @default(1000)
   freeShippingAt Int    @default(20000)
+  lastDigestAt   DateTime?
+}
+
+/// Emails waiting to be sent. Sending happens after the response and on the daily cron, with retries.
+model EmailOutbox {
+  id          String    @id @default(cuid())
+  to          String
+  subject     String
+  text        String
+  html        String
+  headers     Json?
+  kind        String    @default("transactional") // or "marketing"
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+  attempts    Int       @default(0)
+  lockedUntil DateTime?
+  error       String?
+
+  @@index([sentAt, createdAt])
+}
+
+enum AnnouncementAudience {
+  ALL
+  MEMBERS
+  SELLERS
+}
+
+model Announcement {
+  id         String               @id @default(cuid())
+  title      String
+  body       String
+  link       String?
+  audience   AnnouncementAudience @default(ALL)
+  recipients Int                  @default(0)
+  showOnSite Boolean              @default(true)
+  createdAt  DateTime             @default(now())
 }
 
 model NewsletterSubscriber {
