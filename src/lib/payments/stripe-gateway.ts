@@ -1,5 +1,6 @@
 import { APP_URL, getStripe } from "../stripe";
 import type { PaymentGateway } from "./types";
+import { BRAND } from "../brand";
 
 export const stripeGateway: PaymentGateway = {
   id: "stripe",
@@ -47,7 +48,7 @@ export const stripeGateway: PaymentGateway = {
       ],
       success_url: `${APP_URL}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${APP_URL}/cart?cancelled=1`,
-      custom_text: { submit: { message: `FSG TechBazaar order #${orderNumber}` } },
+      custom_text: { submit: { message: `${BRAND} order #${orderNumber}` } },
     });
     if (!session.url) throw new Error("Stripe did not return a checkout URL");
     return { url: session.url, sessionId: session.id };

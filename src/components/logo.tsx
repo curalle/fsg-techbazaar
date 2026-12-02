@@ -7,7 +7,7 @@ export function Logo({ href = "/", suffix }: { href?: string; suffix?: string })
         FSG
       </span>
       <span className="text-lg leading-none">
-        Tech<span className="text-brand-600">Bazaar</span>
+        <span className="sr-only">FSG </span><span className="text-brand-600">LOKA</span>
         {suffix && <span className="ml-2 rounded-md bg-slate-100 px-1.5 py-0.5 align-middle text-xs font-semibold text-slate-600">{suffix}</span>}
       </span>
     </Link>

@@ -2,16 +2,17 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { BASE_URL } from "@/lib/url";
+import { BRAND, TAGLINE } from "@/lib/brand";
 
 const url = BASE_URL;
 
 export const metadata: Metadata = {
   metadataBase: new URL(url),
-  title: { default: "FSG TechBazaar | Genuine electronics from trusted sellers", template: "%s | FSG TechBazaar" },
+  title: { default: `${BRAND} | ${TAGLINE}`, template: `%s | ${BRAND}` },
   description:
-    "Shop smartphones, laptops, audio, wearables and gaming gear from verified sellers. Secure Stripe checkout, buyer protection and fast delivery across Malaysia.",
-  keywords: ["electronics", "marketplace", "smartphones", "laptops", "Malaysia", "online shopping"],
-  openGraph: { type: "website", siteName: "FSG TechBazaar", url },
+    `${BRAND}: ${TAGLINE}. The FSG community marketplace for products and services by students and staff. Secure Stripe checkout, campus pickup or postage across Malaysia.`,
+  keywords: ["FSG LOKA", "FSG", "UiTM", "student marketplace", "campus services", "Malaysia"],
+  openGraph: { type: "website", siteName: BRAND, url },
   twitter: { card: "summary_large_image" },
   robots: { index: true, follow: true },
 };
