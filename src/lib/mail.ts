@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { BRAND } from "./brand";
 
 /**
  * Sends email through any SMTP server (for example Gmail with an app password).
@@ -22,7 +23,7 @@ export async function sendMail(to: string, subject: string, text: string, html: 
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
   });
   try {
-    await transport.sendMail({ from: process.env.MAIL_FROM || `FSG TechBazaar <${process.env.SMTP_USER}>`, to, subject, text, html });
+    await transport.sendMail({ from: process.env.MAIL_FROM || `${BRAND} <${process.env.SMTP_USER}>`, to, subject, text, html });
     return true;
   } catch (e) {
     console.error("sendMail failed", (e as Error).message);

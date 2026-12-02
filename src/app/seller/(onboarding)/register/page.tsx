@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 import { SellerRegisterForm } from "@/components/seller/register-form";
+import { BRAND, TAGLINE } from "@/lib/brand";
 
 export const metadata: Metadata = { title: "Become a seller" };
 
@@ -18,7 +19,7 @@ export default async function SellerRegisterPage() {
     <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 lg:grid-cols-2">
       <div>
         <span className="badge bg-brand-100 text-brand-700">For sellers</span>
-        <h1 className="mt-4 text-4xl font-extrabold tracking-tight">Grow your electronics business with FSG TechBazaar</h1>
+        <h1 className="mt-4 text-4xl font-extrabold tracking-tight">Grow your business with {BRAND}</h1>
         <p className="mt-4 text-lg text-slate-600">
           Reach shoppers across Malaysia. List products in minutes and get paid automatically after every sale.
         </p>

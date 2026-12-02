@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { cardSelect, publicProduct, savedIds } from "@/lib/queries";
 import { ProductCard } from "@/components/product-card";
+import { BRAND, TAGLINE } from "@/lib/brand";
 
 type SP = Record<string, string | string[] | undefined>;
 const PAGE_SIZE = 12;
@@ -26,7 +27,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const cat = one(sp.category);
   const category = cat ? await prisma.category.findUnique({ where: { slug: cat } }) : null;
   const title = q ? `Search results for "${q}"` : category ? `${category.name}` : "Shop student products";
-  return { title, description: category?.description ?? "Browse products made and sold by FSG students on FSG TechBazaar.", alternates: { canonical: cat ? `/products?category=${cat}` : "/products" } };
+  return { title, description: category?.description ?? `Browse products made and sold by FSG students on ${BRAND}.`, alternates: { canonical: cat ? `/products?category=${cat}` : "/products" } };
 }
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<SP> }) {

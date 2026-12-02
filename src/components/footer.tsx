@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { Logo } from "./logo";
+import { BRAND, TAGLINE } from "@/lib/brand";
 
 export async function Footer() {
   const user = (await getSession())?.user;
@@ -11,7 +12,8 @@ export async function Footer() {
         <div className="lg:col-span-2">
           <Logo />
           <p className="mt-4 max-w-sm text-sm text-slate-500">
-            The FSG student marketplace for innovative products and services. Buy, sell, book and earn with fellow students, with secure Stripe checkout.
+            <span className="block font-semibold text-slate-700">{TAGLINE}</span>
+            The FSG community marketplace for products and services made by FSG students and staff. Buy, sell, book and earn, with secure Stripe checkout.
           </p>
         </div>
         <FooterCol title="Shop" links={[["All products", "/products"], ["Today's deals", "/products?deals=1"], ["Track an order", "/track"], ["Faculties", "/faculties"]]} />
@@ -33,7 +35,7 @@ export async function Footer() {
         )}
       </div>
       <div className="border-t border-slate-100 py-5 text-center text-xs text-slate-400">
-        © {new Date().getFullYear()} FSG TechBazaar. Payments processed securely by Stripe.
+        © {new Date().getFullYear()} {BRAND}. Payments processed securely by Stripe.
       </div>
     </footer>
   );

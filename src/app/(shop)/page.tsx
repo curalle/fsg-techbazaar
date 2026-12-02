@@ -11,6 +11,7 @@ import { Countdown } from "@/components/countdown";
 import { CategoryIcon } from "@/components/category-icon";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { getSession } from "@/lib/auth";
+import { BRAND, TAGLINE } from "@/lib/brand";
 
 const QUICK = [
   { href: "/products", icon: ShoppingBag, title: "Shop", text: "Products by students", tone: "from-sky-400 to-brand-600" },
@@ -65,7 +66,7 @@ export default async function HomePage() {
         <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 py-14 md:grid-cols-2 md:py-20">
           <div>
             <span className="badge bg-white/10 text-brand-100 ring-1 ring-white/20">
-              <GraduationCap className="mr-1 h-3.5 w-3.5" /> The FSG student marketplace
+              <GraduationCap className="mr-1 h-3.5 w-3.5" /> {BRAND} · {TAGLINE}
             </span>
             <h1 className="mt-5 text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl lg:text-6xl">
               Buy, sell and book
