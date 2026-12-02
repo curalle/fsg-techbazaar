@@ -48,7 +48,8 @@ export function OrderDetail({ order }: { order: Order & { items: OrderItem[] } }
             <p className="mt-1 text-slate-600">
               {order.shippingName}<br />
               {[addr.line1, addr.line2].filter(Boolean).join(", ")}<br />
-              {[addr.postal_code, addr.city, addr.state].filter(Boolean).join(" ")}, {addr.country}
+              {[addr.postal_code, addr.city, addr.state].filter(Boolean).join(" ")}{addr.country ? `, ${addr.country}` : ""}
+              {addr.phone && <><br />{addr.phone}</>}
             </p>
           ) : (
             <p className="mt-1 text-slate-500">Collected at checkout</p>

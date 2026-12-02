@@ -35,6 +35,19 @@ export function CartView({ cancelled, initialAffiliate }: { cancelled: boolean; 
   const [affCode, setAffCode] = useState<string | null>(initialAffiliate || null);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoting, setQuoting] = useState(false);
+  const [buyer, setBuyer] = useState({ name: "", email: "", phone: "", line1: "", line2: "", postal_code: "", city: "", state: "" });
+  const signedIn = status === "authenticated";
+
+  // Prefill the name, and remember details on this device for next time.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("fsg-buyer") || "null");
+      if (saved) setBuyer((b) => ({ ...b, ...saved }));
+    } catch {}
+  }, []);
+  useEffect(() => {
+    if (data?.user.name) setBuyer((b) => (b.name ? b : { ...b, name: data.user.name }));
+  }, [data?.user.name]);
 
   const items = useMemo(() => lines.map((l) => ({ productId: l.productId, variantId: l.variantId ?? null, quantity: l.quantity })), [lines]);
   const payload = useMemo(() => ({ items, deliveryMethod: delivery, voucherCode, affiliateCode: affCode }), [items, delivery, voucherCode, affCode]);
@@ -58,10 +71,14 @@ export function CartView({ cancelled, initialAffiliate }: { cancelled: boolean; 
     };
   }, [payload, ready, items.length, delivery]);
 
-  async function checkout() {
+  async function checkout(e?: React.FormEvent) {
+    e?.preventDefault();
     setBusy(true);
     setError("");
-    const res = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+    try {
+      localStorage.setItem("fsg-buyer", JSON.stringify(buyer));
+    } catch {}
+    const res = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...payload, buyer: signedIn ? { ...buyer, email: "" } : buyer }) });
     const body = await res.json().catch(() => ({}));
     if (res.ok && body.url) {
       window.location.href = body.url;
@@ -93,21 +110,21 @@ export function CartView({ cancelled, initialAffiliate }: { cancelled: boolean; 
         <div className="space-y-6 lg:col-span-2">
           <ul className="card divide-y divide-slate-100">
             {lines.map((l) => (
-              <li key={l.productId + (l.variantId ?? "")} className="flex gap-4 p-5">
+              <li key={l.productId + (l.variantId ?? "")} className="flex gap-3 p-4 sm:gap-4 sm:p-5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={l.image} alt="" className="h-24 w-24 rounded-xl border border-slate-100 object-cover" />
-                <div className="flex flex-1 flex-col gap-1">
+                <img src={l.image} alt="" className="h-20 w-20 shrink-0 rounded-xl border border-slate-100 object-cover sm:h-24 sm:w-24" />
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <Link href={`/products/${l.slug}`} className="font-medium hover:text-brand-600">{l.title}</Link>
                   {l.variantName && <p className="text-sm text-slate-500">{l.variantName}</p>}
                   <p className="text-sm text-slate-500">{formatMoney(l.price)} each</p>
-                  <div className="mt-auto flex items-center gap-4">
+                  <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2">
                     <QtyStepper value={l.quantity} max={l.maxStock} onChange={(n) => setQty(l.productId, l.variantId, n)} />
                     <button onClick={() => remove(l.productId, l.variantId)} className="flex items-center gap-1 text-sm text-slate-500 transition hover:text-rose-600">
                       <Trash2 className="h-4 w-4" /> Remove
                     </button>
                   </div>
                 </div>
-                <p className="font-semibold">{formatMoney(l.price * l.quantity)}</p>
+                <p className="shrink-0 font-semibold">{formatMoney(l.price * l.quantity)}</p>
               </li>
             ))}
           </ul>
@@ -126,6 +143,33 @@ export function CartView({ cancelled, initialAffiliate }: { cancelled: boolean; 
               </ul>
             )}
           </section>
+
+          <form id="buyer-details" onSubmit={checkout} className="card p-5">
+            <h2 className="font-semibold">{delivery === "DELIVERY" ? "Contact and postage address" : "Contact details"}</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {delivery === "DELIVERY" ? "The seller posts your order here." : "The seller uses your phone number to arrange the campus meet-up."} Only the seller and admin can see this.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <Field label="Full name" value={buyer.name} onChange={(v) => setBuyer({ ...buyer, name: v })} autoComplete="name" required />
+              <Field label="Phone number" value={buyer.phone} onChange={(v) => setBuyer({ ...buyer, phone: v })} autoComplete="tel" type="tel" placeholder="e.g. 0123456789" required />
+              {!signedIn && <Field className="sm:col-span-2" label="Email (for your receipt)" value={buyer.email} onChange={(v) => setBuyer({ ...buyer, email: v })} autoComplete="email" type="email" required />}
+              {delivery === "DELIVERY" && (
+                <>
+                  <Field className="sm:col-span-2" label="Address line 1" value={buyer.line1} onChange={(v) => setBuyer({ ...buyer, line1: v })} autoComplete="address-line1" required />
+                  <Field className="sm:col-span-2" label="Address line 2 (optional)" value={buyer.line2} onChange={(v) => setBuyer({ ...buyer, line2: v })} autoComplete="address-line2" />
+                  <Field label="Postcode" value={buyer.postal_code} onChange={(v) => setBuyer({ ...buyer, postal_code: v })} autoComplete="postal-code" inputMode="numeric" required />
+                  <Field label="City" value={buyer.city} onChange={(v) => setBuyer({ ...buyer, city: v })} autoComplete="address-level2" required />
+                  <label className="sm:col-span-2">
+                    <span className="label">State</span>
+                    <select required value={buyer.state} onChange={(e) => setBuyer({ ...buyer, state: e.target.value })} className="input" autoComplete="address-level1">
+                      <option value="">Choose a state</option>
+                      {STATES.map((st) => <option key={st}>{st}</option>)}
+                    </select>
+                  </label>
+                </>
+              )}
+            </div>
+          </form>
         </div>
 
         <aside className="card h-fit space-y-5 p-6 lg:sticky lg:top-36">
@@ -165,9 +209,10 @@ export function CartView({ cancelled, initialAffiliate }: { cancelled: boolean; 
               <dd>{q ? formatMoney(q.total) : "…"}</dd>
             </div>
           </dl>
-          <button onClick={checkout} disabled={busy || !q} className="btn-primary w-full py-3">
-            <Lock className="h-4 w-4" /> {busy ? "Redirecting to secure checkout…" : "Checkout securely"}
+          <button type="submit" form="buyer-details" disabled={busy || !q} className="btn-primary w-full py-3">
+            <Lock className="h-4 w-4" /> {busy ? "Redirecting to secure payment…" : "Pay securely"}
           </button>
+          <p className="text-center text-xs text-slate-500">FPX online banking, cards and e-wallets through Billplz.</p>
           <p className="text-center text-xs text-slate-500">
             {status === "authenticated" ? `Checking out as ${data?.user.email}` : (
               <>Checking out as a guest. <Link href="/login?callbackUrl=/cart" className="font-medium text-brand-600">Sign in</Link> to use vouchers and track orders.</>
@@ -176,6 +221,17 @@ export function CartView({ cancelled, initialAffiliate }: { cancelled: boolean; 
         </aside>
       </div>
     </div>
+  );
+}
+
+const STATES = ["Johor", "Kedah", "Kelantan", "Melaka", "Negeri Sembilan", "Pahang", "Perak", "Perlis", "Pulau Pinang", "Sabah", "Sarawak", "Selangor", "Terengganu", "W.P. Kuala Lumpur", "W.P. Labuan", "W.P. Putrajaya"];
+
+function Field({ label, value, onChange, className, ...rest }: { label: string; value: string; onChange: (v: string) => void; className?: string } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
+  return (
+    <label className={className}>
+      <span className="label">{label}</span>
+      <input {...rest} value={value} onChange={(e) => onChange(e.target.value)} className="input" />
+    </label>
   );
 }
 

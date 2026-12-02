@@ -80,7 +80,20 @@ export const checkoutSchema = z.object({
   deliveryMethod: z.enum(["DELIVERY", "PICKUP"]).default("DELIVERY"),
   voucherCode: z.string().trim().max(40).optional().nullable(),
   affiliateCode: z.string().trim().max(40).optional().nullable(),
+  buyer: z
+    .object({
+      name: z.string().trim().min(2, "Enter your full name").max(80),
+      email: z.string().trim().toLowerCase().email("Enter a valid email").max(120).optional().or(z.literal("")),
+      phone: z.string().trim().regex(/^(\+?6?0)[0-9]{8,10}$/, "Enter a Malaysian phone number, e.g. 0123456789"),
+      line1: z.string().trim().max(120).optional().default(""),
+      line2: z.string().trim().max(120).optional().default(""),
+      postal_code: z.string().trim().max(10).optional().default(""),
+      city: z.string().trim().max(60).optional().default(""),
+      state: z.string().trim().max(60).optional().default(""),
+    })
+    .optional(),
 });
+export type BuyerDetails = NonNullable<z.infer<typeof checkoutSchema>["buyer"]>;
 
 export const reviewSchema = z.object({
   productId: z.string().min(1),

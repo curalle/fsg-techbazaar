@@ -166,3 +166,19 @@ export async function updateStore(_: { error: string; ok?: boolean }, form: Form
   revalidatePath("/seller", "layout");
   return { error: "", ok: true };
 }
+
+const bankSchema = z.object({
+  bankName: z.string().trim().min(2, "Choose your bank").max(60),
+  bankAccountName: z.string().trim().min(2, "Enter the account holder's name").max(80),
+  bankAccountNo: z.string().trim().regex(/^[0-9]{6,20}$/, "Account numbers use digits only (6 to 20)"),
+});
+
+/** Saves where the admin should send this seller's earnings. */
+export async function saveBankDetails(_: { error: string; ok?: boolean }, form: FormData) {
+  const { seller } = await requireSeller({ approved: false });
+  const parsed = bankSchema.safeParse({ ...Object.fromEntries(form), bankAccountNo: String(form.get("bankAccountNo") ?? "").replace(/[\s-]/g, "") });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  await prisma.seller.update({ where: { id: seller.id }, data: parsed.data });
+  revalidatePath("/seller", "layout");
+  return { error: "", ok: true };
+}

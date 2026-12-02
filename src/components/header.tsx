@@ -33,7 +33,7 @@ export async function Header() {
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
       <div className="bg-slate-900 text-xs text-slate-300">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-1.5">
-          <p className="truncate"><b className="font-semibold">{TAGLINE}</b> · Free campus pickup · Secure payments by Stripe</p>
+          <p className="truncate"><b className="font-semibold">{TAGLINE}</b> · Free campus pickup · Secure FPX payments</p>
           <div className="hidden gap-4 sm:flex">
             <Link href="/track" className="transition hover:text-white">Track order</Link>
             <Link href="/faculties" className="transition hover:text-white">Faculties</Link>

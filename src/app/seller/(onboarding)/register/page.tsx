@@ -26,7 +26,7 @@ export default async function SellerRegisterPage() {
         <ul className="mt-8 space-y-5">
           {[
             [BadgeCheck, "Verified seller badge", "Stores are reviewed by our team so buyers shop with confidence."],
-            [CreditCard, "Automatic Stripe payouts", `Your earnings go straight to your bank through Stripe. We keep a ${Math.round(commissionRate * 100)}% commission, with no monthly fee.`],
+            [CreditCard, "Paid to your bank", `Buyers pay by FPX, card or e-wallet through Billplz, and your share is sent to your bank account. We keep a ${Math.round(commissionRate * 100)}% commission, with no monthly fee.`],
             [LineChart, "Powerful dashboard", "Track sales, manage stock and variants, and fulfil orders in one place."],
           ].map(([Icon, t, d]) => {
             const I = Icon as typeof BadgeCheck;

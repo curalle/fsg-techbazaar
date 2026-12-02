@@ -4,7 +4,7 @@ _Dari Warga FSG, Untuk Semua._ (Formerly FSG TechBazaar.)
 
 The FSG student marketplace: students buy and sell innovative products (tech, skincare, household, food and more), book student services by appointment, find SiswaRunner riders, earn as Siswapreneurs with their own referral code, and talk on the student board. It has a separate seller dashboard, an admin panel, and Stripe payments with automatic seller payouts through Stripe Connect.
 
-**Stack:** Next.js 15 (App Router) · TypeScript · Tailwind CSS · PostgreSQL + Prisma · NextAuth · Stripe Checkout + Connect · Recharts · Zod
+**Stack:** Next.js 15 (App Router) · TypeScript · Tailwind CSS · PostgreSQL + Prisma · NextAuth · Billplz (FPX) · Recharts · Zod
 
 ## Features
 
@@ -34,12 +34,12 @@ The FSG student marketplace: students buy and sell innovative products (tech, sk
 - Order history for signed-in customers, and public order tracking by order number and email
 - SEO: per-page metadata, Open Graph, Product JSON-LD, `sitemap.xml` and `robots.txt`
 
-### Payments (Stripe)
-- Prices are recalculated on the server from the database; client prices are never trusted
-- Stripe Checkout (hosted, PCI-compliant) collects payment and shipping address
-- The webhook (`/api/webhooks/stripe`) verifies the signature and marks orders paid **idempotently** (retries never double-decrement stock)
-- **Split payouts:** each seller's share (order total minus platform commission) is sent to their Stripe Connect Express account with `transfers.create`, linked to the original charge. Sellers who haven't finished onboarding get a held payout that admins can send later.
-- Pluggable gateway layer in `src/lib/payments/`, so you can add FPX via Billplz, ToyyibPay and others later (see below)
+### Payments (Billplz)
+- Buyers pay on Billplz's hosted page: FPX online banking, cards and e-wallets. Prices are recalculated on the server; client prices are never trusted.
+- The cart collects the buyer's name, phone, email (guests) and postage address, which sellers see on their orders.
+- Billplz calls `/api/webhooks/billplz` and redirects the buyer to `/checkout/billplz`. Both check the **X Signature** (HMAC-SHA256), then re-read the bill from the Billplz API and check the amount before marking the order paid. Marking paid is idempotent, so retries never double-decrement stock.
+- **Seller payouts:** Billplz has no automatic split, so each seller adds their bank account under **Earnings & payouts**. After each paid order the admin transfers the seller's share and clicks **Mark paid** in **Admin → Payouts**.
+- Stripe is still in the code (`src/lib/payments/`). Set `PAYMENT_GATEWAY=stripe` to switch back.
 
 ### Seller dashboard (`/seller`)
 - Seller application → admin approval flow
@@ -133,18 +133,19 @@ Pay with the test card `4242 4242 4242 4242`, any future expiry and any CVC.
 3. **Verification emails (needed for sign-ups):** the site sends the email verification link by SMTP. The easiest option is a Gmail account: turn on 2-Step Verification, create an **App password** (Google Account → Security → App passwords), then add these Vercel environment variables and redeploy: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER=<the gmail address>`, `SMTP_PASS=<the 16-letter app password>`, and optionally `MAIL_FROM="FSG LOKA <the gmail address>"`. Until this is set, new members wait in Admin → Members for you to verify them.
 4. Optional, for photo upload: in Vercel → Storage, create a **Blob** store and connect it to the project. This adds `BLOB_READ_WRITE_TOKEN`; redeploy. Without it, sellers paste image links instead.
 5. Sign up on the live site with the email in `ADMIN_EMAILS`; that account becomes the admin. The seeded demo accounts can't sign in on a live site unless you set `NEXT_PUBLIC_SHOW_DEMO_LOGINS=true`.
-6. In Stripe → Developers → Webhooks, add `https://YOUR-DOMAIN/api/webhooks/stripe` with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `account.updated`, `charge.refunded`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
+6. **Billplz (payments):** see "Setting up Billplz" below.
 
 Each deploy runs `prisma db push`, then `prisma/seed.ts --if-empty` and `prisma/sync.ts`. The sync step is safe to repeat: it moves products from the old electronics categories into Tech Products and adds the student categories and demo content (stores, services, riders, faculties, vouchers, posts) if they are missing. Set `SKIP_DEMO_CONTENT=true` to add only the categories.
 
-## Adding a Malaysian gateway (FPX, Billplz, ToyyibPay)
-Stripe already supports FPX for MYR accounts: turn it on under Settings → Payment methods and it appears in Checkout automatically. Async payments are handled by the `async_payment_succeeded` webhook.
+## Setting up Billplz
+1. Create an account at [billplz.com](https://www.billplz.com) (live money) or [billplz-sandbox.com](https://www.billplz-sandbox.com) (test money, try this first).
+2. **Collection ID:** Billing → Collections → Create a collection (e.g. "FSG LOKA orders"). Open it and copy its ID from the address bar or details.
+3. **API Secret Key:** Settings → Keys & Integration → copy the API Secret Key.
+4. **X Signature Key:** on the same page, tick **Enable X Signature Payment Completion**, save, and copy the X Signature Key.
+5. In Vercel → Settings → Environment Variables add `BILLPLZ_API_KEY`, `BILLPLZ_COLLECTION_ID`, `BILLPLZ_X_SIGNATURE_KEY`, and `BILLPLZ_SANDBOX=true` while testing (delete it, and swap in the live keys, when you go live). Redeploy.
+6. Nothing else to register: each bill tells Billplz its own callback and redirect address.
 
-To add a separate gateway:
-1. Create `src/lib/payments/billplz-gateway.ts` implementing the `PaymentGateway` interface in `src/lib/payments/types.ts` (`createCheckout` returns a redirect URL).
-2. Register it in `src/lib/payments/index.ts`.
-3. Add a callback route (e.g. `src/app/api/webhooks/billplz/route.ts`) that verifies the gateway's signature and calls `markOrderPaid({ orderId })` from `src/lib/orders.ts`. Stock, fulfilment status and seller payout records are handled for you.
-4. For gateways without split payments, leave `transferToSeller` undefined. Payouts are recorded as pending and settled from **Admin → Payouts**.
+Until all three keys are set, checkout says online payment isn't switched on yet.
 
 ## Project structure
 ```
@@ -153,7 +154,7 @@ public/products/   illustrated demo product images (scripts/generate-product-art
 src/app/(shop)/    storefront: home, products, cart, checkout, track, account, auth
 src/app/seller/    (onboarding) register/pending · (dashboard) overview, products, orders, payouts, settings
 src/app/admin/     overview, sellers, products, orders, payouts, settings
-src/app/api/       auth, register, checkout, webhooks/stripe, seller/connect, wishlist, newsletter
+src/app/api/       auth, register, checkout, webhooks/billplz, webhooks/stripe, seller/connect, wishlist, newsletter
 src/app/actions/   server actions (seller, admin, reviews)
 src/lib/           prisma, auth, orders (pricing, commission, payouts), payments/, validators
 src/components/    UI components

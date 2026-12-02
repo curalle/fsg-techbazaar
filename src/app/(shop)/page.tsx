@@ -115,7 +115,7 @@ export default async function HomePage() {
       <section className="border-b border-slate-200 bg-white">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 py-6 md:grid-cols-4">
           {[
-            [ShieldCheck, "Secure payments", "Stripe-protected checkout"],
+            [ShieldCheck, "Secure payments", "FPX, cards and e-wallets"],
             [BadgeCheck, "Approved listings", "Every item reviewed by admin"],
             [MapPin, "Campus pickup", "Free meet-up on campus"],
             [Ticket, "Student vouchers", "Cash and postage discounts"],

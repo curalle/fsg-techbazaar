@@ -153,6 +153,10 @@ model Seller {
   status          SellerStatus @default(PENDING)
   stripeAccountId String?      @unique
   payoutsEnabled  Boolean      @default(false)
+  // Bank details for manual payouts (used with Billplz, which has no automatic seller split).
+  bankName        String?
+  bankAccountName String?
+  bankAccountNo   String?
   createdAt       DateTime     @default(now())
   products        Product[]
   orderItems      OrderItem[]

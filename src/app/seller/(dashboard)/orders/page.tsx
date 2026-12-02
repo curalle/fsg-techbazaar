@@ -62,7 +62,8 @@ export default async function SellerOrders({ searchParams }: { searchParams: Pro
                       <span className="badge mr-1 bg-sky-100 text-sky-800">Postage</span>
                     )}
                     {i.order.shippingName ?? i.order.email}
-                    {addr && i.order.deliveryMethod !== "PICKUP" && ` · ${[addr.line1, addr.city, addr.state, addr.postal_code].filter(Boolean).join(", ")}`}
+                    {addr && i.order.deliveryMethod !== "PICKUP" && ` · ${[addr.line1, addr.line2, addr.postal_code, addr.city, addr.state].filter(Boolean).join(", ")}`}
+                    {addr?.phone && <> · <a href={`tel:${addr.phone}`} className="font-medium text-brand-600">{addr.phone}</a></>}
                   </p>
                   {i.trackingNumber && <p className="mt-1 text-xs text-slate-600">Tracking: {i.carrier} {i.trackingNumber}</p>}
                 </div>
