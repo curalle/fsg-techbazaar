@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/format";
 import { rateLimit } from "@/lib/rate-limit";
 import { productSchema, sellerRegisterSchema } from "@/lib/validators";
+import { notifyItemDelivered, notifyItemShipped, safely } from "@/lib/notify";
 
 export async function registerSeller(_: { error: string }, form: FormData) {
   const session = await getSession();
@@ -140,13 +141,16 @@ export async function updateFulfillment(form: FormData) {
   if (d.action === "deliver" && pickup && item.fulfillmentStatus === "PAID") {
     // Campus pickup: the buyer collected it in person, so it goes straight to delivered.
     await prisma.orderItem.update({ where: { id: item.id }, data: { fulfillmentStatus: "DELIVERED", shippedAt: new Date(), deliveredAt: new Date() } });
+    await safely(() => notifyItemDelivered(item.id));
   } else if (d.action === "ship" && item.fulfillmentStatus === "PAID" && !pickup) {
     await prisma.orderItem.update({
       where: { id: item.id },
       data: { fulfillmentStatus: "SHIPPED", shippedAt: new Date(), carrier: d.carrier || null, trackingNumber: d.trackingNumber || null },
     });
+    await safely(() => notifyItemShipped(item.id));
   } else if (d.action === "deliver" && item.fulfillmentStatus === "SHIPPED") {
     await prisma.orderItem.update({ where: { id: item.id }, data: { fulfillmentStatus: "DELIVERED", deliveredAt: new Date() } });
+    await safely(() => notifyItemDelivered(item.id));
   }
   revalidatePath("/seller/orders");
 }

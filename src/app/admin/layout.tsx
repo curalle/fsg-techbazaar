@@ -29,6 +29,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         { href: "/admin/vouchers", label: "Vouchers", icon: "vouchers" },
         { href: "/admin/affiliates", label: "Siswapreneurs", icon: "affiliates" },
         { href: "/admin/riders", label: "SiswaRunners", icon: "riders", badge: riders },
+        { href: "/admin/announcements", label: "Announcements & email", icon: "mail" },
         { href: "/admin/board", label: "Student board", icon: "board" },
         { href: "/admin/faculties", label: "Faculties", icon: "faculties" },
         { href: "/admin/settings", label: "Commission", icon: "commission" },

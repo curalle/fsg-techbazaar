@@ -8,13 +8,16 @@ import { getGateway } from "@/lib/payments";
 import { affiliateBalance } from "@/lib/affiliate";
 import { slugify } from "@/lib/format";
 import type { FormState } from "@/components/forms/action-form";
+import { flushOutbox, notifyListingReviewed, notifyPayoutSent, notifySellerStatus, safely, sendAnnouncement } from "@/lib/notify";
 
 const admin = () => requireUser(["ADMIN"], "/admin");
 
 export async function setSellerStatus(form: FormData) {
   await admin();
   const { id, status } = z.object({ id: z.string(), status: z.enum(["APPROVED", "REJECTED", "SUSPENDED", "PENDING"]) }).parse(Object.fromEntries(form));
+  const before = await prisma.seller.findUnique({ where: { id }, select: { status: true } });
   const seller = await prisma.seller.update({ where: { id }, data: { status } });
+  if (before?.status !== status) await safely(() => notifySellerStatus(id, status));
   if (status === "APPROVED") await prisma.user.updateMany({ where: { id: seller.userId, role: "CUSTOMER" }, data: { role: "SELLER" } });
   revalidatePath("/admin", "layout");
 }
@@ -26,7 +29,9 @@ export async function moderateProduct(form: FormData) {
     action === "approve" ? { status: "ACTIVE" as const } :
     action === "reject" ? { status: "REJECTED" as const, featured: false } :
     { featured: action === "feature" };
+  const before = await prisma.product.findUnique({ where: { id }, select: { status: true } });
   await prisma.product.update({ where: { id }, data });
+  if ((action === "approve" || action === "reject") && before?.status !== data.status) await safely(() => notifyListingReviewed(id, action === "approve"));
   revalidatePath("/admin/products");
   revalidatePath("/");
 }
@@ -54,6 +59,7 @@ export async function settlePayout(form: FormData) {
   if (!payout || payout.status === "PAID") return;
   if (mode === "manual") {
     await prisma.payout.update({ where: { id }, data: { status: "PAID", note: "Settled manually by admin" } });
+    await safely(() => notifyPayoutSent(id));
   } else {
     const gateway = getGateway();
     if (!payout.seller.stripeAccountId || !payout.seller.payoutsEnabled || !gateway.transferToSeller) {
@@ -67,6 +73,7 @@ export async function settlePayout(form: FormData) {
           destinationAccountId: payout.seller.stripeAccountId,
         });
         await prisma.payout.update({ where: { id }, data: { status: "PAID", stripeTransferId: transferId, note: null } });
+        await safely(() => notifyPayoutSent(id));
       } catch (e) {
         await prisma.payout.update({ where: { id }, data: { status: "FAILED", note: (e as Error).message.slice(0, 300) } });
       }
@@ -228,4 +235,40 @@ export async function verifyMember(form: FormData) {
   await prisma.user.updateMany({ where: { id, emailVerified: null }, data: { emailVerified: new Date() } });
   await prisma.emailToken.deleteMany({ where: { userId: id } });
   revalidatePath("/admin", "layout");
+}
+
+const announcementSchema = z.object({
+  title: z.string().trim().min(4, "Add a short title").max(120),
+  body: z.string().trim().min(10, "Write a few more words").max(4000),
+  link: z.string().trim().max(300).refine((v) => !v || /^\/(?![/\\])/.test(v) || /^https:\/\//.test(v), "Use a page on this site (starting with /) or an https:// link").optional(),
+  audience: z.enum(["ALL", "MEMBERS", "SELLERS"]),
+  email: z.literal("on").optional(),
+  showOnSite: z.literal("on").optional(),
+});
+
+/** Publishes an announcement and, if asked, emails it to everyone who opted in. */
+export async function createAnnouncement(_: FormState, form: FormData): Promise<FormState> {
+  await admin();
+  const parsed = announcementSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const a = await prisma.announcement.create({ data: { title: d.title, body: d.body, link: d.link || null, audience: d.audience, showOnSite: d.showOnSite === "on" } });
+  const sent = d.email === "on" ? await sendAnnouncement(a.id) : 0;
+  revalidatePath("/admin/announcements");
+  revalidatePath("/");
+  return { error: "", ok: true, message: d.email === "on" ? `Published. ${sent} email${sent === 1 ? "" : "s"} queued; they go out over the next few minutes.` : "Published on the site." };
+}
+
+export async function hideAnnouncement(form: FormData) {
+  await admin();
+  await prisma.announcement.update({ where: { id: z.string().parse(form.get("id")) }, data: { showOnSite: false } });
+  revalidatePath("/admin/announcements");
+  revalidatePath("/");
+}
+
+/** Sends queued emails now (useful after a big announcement), within one request. */
+export async function flushEmailsNow() {
+  await admin();
+  await flushOutbox(25_000);
+  revalidatePath("/admin/announcements");
 }

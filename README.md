@@ -137,6 +137,14 @@ Pay with the test card `4242 4242 4242 4242`, any future expiry and any CVC.
 
 Each deploy runs `prisma db push`, then `prisma/seed.ts --if-empty` and `prisma/sync.ts`. The sync step is safe to repeat: it moves products from the old electronics categories into Tech Products and adds the student categories and demo content (stores, services, riders, faculties, vouchers, posts) if they are missing. Set `SKIP_DEMO_CONTENT=true` to add only the categories.
 
+## Email notifications
+Uses the same SMTP settings as the verification emails. Emails go into an outbox table and are sent right after each request, so a slow mail server never slows the site, and failures are retried.
+
+- **Always sent (about the person's own activity):** order receipt to the buyer and "new order" to each seller; shipped (with tracking) and delivered; one "payment pending" reminder for orders left unpaid for over an hour; booking requests, confirmations, declines and cancellations; listing approved or rejected; store approved, rejected or suspended; seller payout sent.
+- **Marketing (can be turned off):** announcements from **Admin → Announcements & email**, and a weekly new-products email every Monday at 9 AM. Each has an unsubscribe link and one-click unsubscribe headers. People manage both under **Email settings** in their account menu (PDPA).
+- **Daily job:** `vercel.json` runs `/api/cron/daily` at 9 AM Malaysia time. It sends payment reminders, the Monday email, and anything still waiting in the outbox. Add a `CRON_SECRET` environment variable in Vercel (any long random text) so only Vercel can run it.
+- Gmail allows about 500 emails a day. For bigger lists, use an email service's SMTP (for example Brevo or Amazon SES) in the same `SMTP_*` settings.
+
 ## Setting up Billplz
 1. Create an account at [billplz.com](https://www.billplz.com) (live money) or [billplz-sandbox.com](https://www.billplz-sandbox.com) (test money, try this first).
 2. **Collection ID:** Billing → Collections → Create a collection (e.g. "FSG LOKA orders"). Open it and copy its ID from the address bar or details.

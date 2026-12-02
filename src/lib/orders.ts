@@ -4,6 +4,7 @@ import { prisma } from "./prisma";
 import { CURRENCY } from "./format";
 import { getGateway } from "./payments";
 import { CheckoutError, priceCart, type CartInput, type DeliveryChoice } from "./pricing";
+import { notifyOrderPaid, safely } from "./notify";
 
 export { CheckoutError, type CartInput };
 
@@ -80,7 +81,7 @@ export async function startCheckout(items: CartInput, user: { id: string; email:
       quantity: i.quantity,
     })),
   });
-  await prisma.order.update({ where: { id: order.id }, data: { stripeSessionId: sessionId } });
+  await prisma.order.update({ where: { id: order.id }, data: { stripeSessionId: sessionId, paymentUrl: url } });
   return { url, orderId: order.id };
 }
 
@@ -143,6 +144,7 @@ export async function markOrderPaid(opts: {
   });
 
   if (!result) return;
+  await safely(() => notifyOrderPaid(result.order.id));
 
   // Transfers happen outside the DB transaction (network calls).
   const gateway = getGateway();

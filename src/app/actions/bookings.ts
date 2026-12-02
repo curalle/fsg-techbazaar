@@ -6,6 +6,7 @@ import { getSession, requireSeller } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isSlotOpen } from "@/lib/booking";
 import { rateLimit, TOO_MANY } from "@/lib/rate-limit";
+import { notifyBooking, safely } from "@/lib/notify";
 
 export type BookingState = { error: string; ok?: boolean };
 
@@ -30,12 +31,13 @@ export async function bookService(_: BookingState, form: FormData): Promise<Book
   if (service.seller.userId === session.user.id) return { error: "You can't book your own service." };
   if (!(await isSlotOpen(productId, startsAt))) return { error: "Sorry, that slot was just taken. Please pick another time." };
 
-  await prisma.booking.create({
+  const booking = await prisma.booking.create({
     data: {
       productId, sellerId: service.sellerId, customerId: session.user.id, startsAt,
       endsAt: new Date(startsAt.getTime() + service.durationMins * 6e4), phone, note: note || null, price: service.price,
     },
   });
+  await safely(() => notifyBooking(booking.id, "requested"));
   revalidatePath(`/services/${service.slug}`);
   revalidatePath("/account/bookings");
   return { error: "", ok: true };
@@ -45,7 +47,8 @@ export async function cancelMyBooking(form: FormData) {
   const session = await getSession();
   if (!session?.user) return;
   const id = z.string().parse(form.get("id"));
-  await prisma.booking.updateMany({ where: { id, customerId: session.user.id, status: { in: ["PENDING", "CONFIRMED"] } }, data: { status: "CANCELLED" } });
+  const { count } = await prisma.booking.updateMany({ where: { id, customerId: session.user.id, status: { in: ["PENDING", "CONFIRMED"] } }, data: { status: "CANCELLED" } });
+  if (count) await safely(() => notifyBooking(id, "cancelled_by_customer"));
   revalidatePath("/account/bookings");
 }
 
@@ -54,10 +57,12 @@ export async function updateBooking(form: FormData) {
   const { id, action } = z.object({ id: z.string(), action: z.enum(["confirm", "decline", "complete", "cancel"]) }).parse(Object.fromEntries(form));
   const next = { confirm: "CONFIRMED", decline: "DECLINED", complete: "COMPLETED", cancel: "CANCELLED" } as const;
   const allowedFrom = { confirm: ["PENDING"], decline: ["PENDING"], complete: ["CONFIRMED"], cancel: ["CONFIRMED"] } as const;
-  await prisma.booking.updateMany({
+  const { count } = await prisma.booking.updateMany({
     where: { id, sellerId: seller.id, status: { in: [...allowedFrom[action]] } },
     data: { status: next[action] },
   });
+  const event = { confirm: "confirmed", decline: "declined", complete: "completed", cancel: "cancelled_by_seller" } as const;
+  if (count) await safely(() => notifyBooking(id, event[action]));
   revalidatePath("/seller/bookings");
   revalidatePath("/seller");
 }

@@ -55,10 +55,25 @@ export default async function HomePage() {
     ]),
   ]);
   const [productCount, serviceCount, sellerCount, riderCount] = counts;
+  // Latest announcement this visitor may see (campus-only and seller notices need the right account).
+  const audiences: ("ALL" | "MEMBERS" | "SELLERS")[] = ["ALL", ...(uitm ? (["MEMBERS"] as const) : []), ...(user?.role === "SELLER" || user?.role === "ADMIN" ? (["SELLERS"] as const) : [])];
+  const announcement = await prisma.announcement.findFirst({
+    where: { showOnSite: true, audience: { in: audiences }, createdAt: { gt: new Date(now.getTime() - 30 * 86400e3) } },
+    orderBy: { createdAt: "desc" },
+  });
   const dealEnds = deals[0]?.dealEndsAt?.toISOString();
 
   return (
     <>
+      {announcement && (
+        <div className="border-b border-amber-200 bg-amber-50">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm text-amber-950">
+            <Megaphone className="h-4 w-4 shrink-0 text-amber-600" />
+            <p className="min-w-0 flex-1"><b>{announcement.title}</b> <span className="text-amber-900/80">{announcement.body.length > 160 ? `${announcement.body.slice(0, 160)}…` : announcement.body}</span></p>
+            {announcement.link && <Link href={announcement.link} className="font-semibold text-amber-700 hover:underline">Find out more →</Link>}
+          </div>
+        </div>
+      )}
       {/* Hero */}
       <section className="relative overflow-hidden bg-gradient-to-br from-brand-950 via-brand-900 to-brand-700 text-white">
         <div className="pointer-events-none absolute -right-40 -top-40 h-[480px] w-[480px] rounded-full bg-brand-400/30 blur-3xl" />
