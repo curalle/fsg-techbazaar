@@ -10,6 +10,7 @@ import { OrdersBarChart, SalesChart } from "@/components/sales-chart";
 import { StatusBadge } from "@/components/status-badge";
 import { TodoStrip } from "@/components/todo-strip";
 import { formatSlot } from "@/lib/booking";
+import { autoPayouts } from "@/lib/payments";
 
 export const metadata: Metadata = { title: "Seller dashboard" };
 
@@ -45,12 +46,13 @@ export default async function SellerOverview() {
   const prev = prev30._sum.sellerEarning ?? 0;
   const change = prev ? Math.round(((earnings - prev) / prev) * 100) : null;
 
+  const auto = autoPayouts();
   return (
     <div className="space-y-6">
-      {!seller.payoutsEnabled && (
+      {(auto ? !seller.payoutsEnabled : !seller.bankAccountNo) && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
           <AlertTriangle className="h-5 w-5" />
-          <p className="flex-1">Connect your Stripe account so your earnings are paid out automatically after each order.</p>
+          <p className="flex-1">{auto ? "Connect your Stripe account so your earnings are paid out automatically after each order." : "Add your bank account so the admin can pay you after each order."}</p>
           <Link href="/seller/payouts" className="btn bg-amber-500 px-4 py-2 text-white hover:bg-amber-600">Set up payouts</Link>
         </div>
       )}
@@ -69,7 +71,7 @@ export default async function SellerOverview() {
           hint={change === null ? `Gross sales ${formatMoney(gross)}` : <span className={change >= 0 ? "text-emerald-600" : "text-rose-600"}>{change >= 0 ? "▲" : "▼"} {Math.abs(change)}% vs previous 30 days</span>} />
         <StatCard label="Orders (30 days)" value={String(orders)} icon={<ShoppingCart className="h-4 w-4" />} hint={`${toShip} waiting to ship`} />
         <StatCard label="Live listings" value={String(productCount)} icon={<Package className="h-4 w-4" />} hint={`Postage collected ${formatMoney(postage30._sum.shippingShare ?? 0)} (30d)`} />
-        <StatCard label="Pending payouts" value={formatMoney(pendingPayout._sum.amount ?? 0)} icon={<Wallet className="h-4 w-4" />} hint={affiliateSales._sum.quantity ? `${affiliateSales._sum.quantity} sold via Siswapreneurs (${formatMoney(affiliateSales._sum.affiliateCommission ?? 0)} commission)` : "Held until Stripe is connected"} />
+        <StatCard label="Pending payouts" value={formatMoney(pendingPayout._sum.amount ?? 0)} icon={<Wallet className="h-4 w-4" />} hint={affiliateSales._sum.quantity ? `${affiliateSales._sum.quantity} sold via Siswapreneurs (${formatMoney(affiliateSales._sum.affiliateCommission ?? 0)} commission)` : auto ? "Held until Stripe is connected" : "The admin transfers these to your bank"} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">

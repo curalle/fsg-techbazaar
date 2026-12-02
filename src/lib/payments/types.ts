@@ -2,9 +2,9 @@
  * A payment gateway turns a pending order into a hosted payment page,
  * and pays sellers their share once the order is paid.
  *
- * Stripe is the default. To add a local gateway (FPX via Billplz, ToyyibPay, etc.),
- * implement this interface, register it in ./index.ts, and add a webhook route that
- * calls `markOrderPaid()` from lib/orders.ts.
+ * Billplz is the default (set PAYMENT_GATEWAY=stripe to switch back). To add another
+ * gateway, implement this interface, register it in ./index.ts, and add a webhook
+ * route that calls `markOrderPaid()` from lib/orders.ts.
  */
 export interface CheckoutLine {
   name: string;
@@ -18,6 +18,11 @@ export interface CreateCheckoutInput {
   orderNumber: number;
   currency: string;
   email?: string;
+  /** Buyer's name and phone (Billplz shows them on the bill). */
+  name?: string | null;
+  mobile?: string | null;
+  /** Final amount to charge, minor units (items + postage - vouchers). */
+  totalAmount: number;
   lines: CheckoutLine[];
   shippingAmount: number;
   /** Voucher discount on the items, minor units. */
@@ -43,6 +48,7 @@ export interface SellerTransferInput {
 export interface PaymentGateway {
   id: string;
   label: string;
+  isConfigured(): boolean;
   createCheckout(input: CreateCheckoutInput): Promise<CreateCheckoutResult>;
   transferToSeller?(input: SellerTransferInput): Promise<{ transferId: string }>;
 }

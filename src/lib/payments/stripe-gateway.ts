@@ -1,10 +1,11 @@
-import { APP_URL, getStripe } from "../stripe";
+import { APP_URL, getStripe, isStripeConfigured } from "../stripe";
 import type { PaymentGateway } from "./types";
 import { BRAND } from "../brand";
 
 export const stripeGateway: PaymentGateway = {
   id: "stripe",
   label: "Card / Wallets (Stripe)",
+  isConfigured: isStripeConfigured,
 
   async createCheckout({ orderId, orderNumber, currency, email, lines, shippingAmount, discountAmount, discountLabel, collectAddress = true }) {
     const stripe = getStripe();

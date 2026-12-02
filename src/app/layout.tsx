@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(url),
   title: { default: `${BRAND} | ${TAGLINE}`, template: `%s | ${BRAND}` },
   description:
-    `${BRAND}: ${TAGLINE}. The FSG community marketplace for products and services by students and staff. Secure Stripe checkout, campus pickup or postage across Malaysia.`,
+    `${BRAND}: ${TAGLINE}. The FSG community marketplace for products and services by students and staff. Secure FPX payments, campus pickup or postage across Malaysia.`,
   keywords: ["FSG LOKA", "FSG", "UiTM", "student marketplace", "campus services", "Malaysia"],
   openGraph: { type: "website", siteName: BRAND, url },
   twitter: { card: "summary_large_image" },

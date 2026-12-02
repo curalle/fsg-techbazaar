@@ -13,7 +13,7 @@ export async function Footer() {
           <Logo />
           <p className="mt-4 max-w-sm text-sm text-slate-500">
             <span className="block font-semibold text-slate-700">{TAGLINE}</span>
-            The FSG community marketplace for products and services made by FSG students and staff. Buy, sell, book and earn, with secure Stripe checkout.
+            The FSG community marketplace for products and services made by FSG students and staff. Buy, sell, book and earn, with secure FPX payments.
           </p>
         </div>
         <FooterCol title="Shop" links={[["All products", "/products"], ["Today's deals", "/products?deals=1"], ["Track an order", "/track"], ["Faculties", "/faculties"]]} />
@@ -35,7 +35,7 @@ export async function Footer() {
         )}
       </div>
       <div className="border-t border-slate-100 py-5 text-center text-xs text-slate-400">
-        © {new Date().getFullYear()} {BRAND}. Payments processed securely by Stripe.
+        © {new Date().getFullYear()} {BRAND}. Payments processed securely by Billplz.
       </div>
     </footer>
   );

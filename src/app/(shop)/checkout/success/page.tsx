@@ -14,7 +14,7 @@ export default async function SuccessPage({ searchParams }: { searchParams: Prom
   let order = session_id ? await prisma.order.findUnique({ where: { stripeSessionId: session_id }, include: { items: true } }) : null;
 
   // The webhook is the source of truth; this is a fallback so local dev works without `stripe listen`.
-  if (order && order.status === "PENDING" && session_id && isStripeConfigured()) {
+  if (order && order.status === "PENDING" && session_id?.startsWith("cs_") && isStripeConfigured()) {
     try {
       const stripe = getStripe();
       const s = await stripe.checkout.sessions.retrieve(session_id, { expand: ["payment_intent"] });
@@ -54,7 +54,7 @@ export default async function SuccessPage({ searchParams }: { searchParams: Prom
         <h1 className="mt-4 text-3xl font-bold">{paid ? "Thank you for your order!" : "Payment processing"}</h1>
         <p className="mt-2 text-slate-500">
           Order <b>#{order.number}</b>{" "}
-          {paid ? `is confirmed. A receipt has been sent to ${order.email}.` : "is waiting for payment confirmation. This page will update once Stripe confirms."}
+          {paid ? `is confirmed. We\u2019ll email updates to ${order.email}.` : "is waiting for payment confirmation. Refresh this page in a minute once the bank confirms."}
         </p>
         <ul className="mt-8 divide-y divide-slate-100 text-left">
           {order.items.map((i) => (

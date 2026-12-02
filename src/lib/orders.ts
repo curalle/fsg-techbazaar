@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import type { BuyerDetails } from "./validators";
 import { prisma } from "./prisma";
 import { CURRENCY } from "./format";
 import { getGateway } from "./payments";
@@ -6,17 +7,32 @@ import { CheckoutError, priceCart, type CartInput, type DeliveryChoice } from ".
 
 export { CheckoutError, type CartInput };
 
-export type CheckoutOptions = { deliveryMethod?: DeliveryChoice; voucherCode?: string | null; affiliateCode?: string | null };
+export type CheckoutOptions = { deliveryMethod?: DeliveryChoice; voucherCode?: string | null; affiliateCode?: string | null; buyer?: BuyerDetails };
+
+/** Malaysian numbers in +60 form, as Billplz expects. */
+export function toMsisdn(phone: string) {
+  const d = phone.replace(/\D/g, "");
+  return "+" + (d.startsWith("60") ? d : d.startsWith("0") ? "6" + d : "60" + d);
+}
 
 /** Prices the cart on the server and stores a PENDING order. */
 export async function createPendingOrder(items: CartInput, user: { id: string; email: string } | null, opts: CheckoutOptions = {}) {
   const quote = await priceCart(items, opts, user);
   if (quote.voucherError && opts.voucherCode) throw new CheckoutError(quote.voucherError);
   if (quote.total < 200) throw new CheckoutError("Online payments need a total of at least RM2.00.");
+  const b = opts.buyer;
+  const delivery = quote.deliveryMethod === "DELIVERY";
+  if (b && delivery && (!b.line1 || !b.postal_code || !b.city || !b.state)) throw new CheckoutError("Please fill in your full postage address.");
   const order = await prisma.order.create({
     data: {
       userId: user?.id,
-      email: user?.email ?? "",
+      email: user?.email ?? b?.email ?? "",
+      shippingName: b?.name,
+      shippingAddress: b
+        ? delivery
+          ? { line1: b.line1, line2: b.line2 || null, postal_code: b.postal_code, city: b.city, state: b.state, country: "MY", phone: b.phone }
+          : { phone: b.phone }
+        : undefined,
       currency: CURRENCY,
       subtotal: quote.subtotal,
       shipping: quote.shipping,
@@ -49,7 +65,10 @@ export async function startCheckout(items: CartInput, user: { id: string; email:
     orderId: order.id,
     orderNumber: order.number,
     currency: order.currency,
-    email: user?.email,
+    email: order.email || undefined,
+    name: opts.buyer?.name,
+    mobile: opts.buyer?.phone ? toMsisdn(opts.buyer.phone) : null,
+    totalAmount: order.total,
     shippingAmount: order.shipping - order.shippingDiscount,
     discountAmount: order.discount,
     discountLabel: quote.voucher?.code,
@@ -132,7 +151,7 @@ export async function markOrderPaid(opts: {
     if (!gateway.transferToSeller || !seller.stripeAccountId || !seller.payoutsEnabled) {
       await prisma.payout.update({
         where: { id: payout.id },
-        data: { note: "Seller has not finished Stripe onboarding. Held for manual payout." },
+        data: { note: gateway.transferToSeller ? "Seller has not finished Stripe onboarding. Held for manual payout." : "Pay the seller by bank transfer, then mark it paid." },
       });
       continue;
     }

@@ -127,7 +127,7 @@ export default async function ProductPage({ params }: Params) {
           <ul className="mt-6 grid gap-3 rounded-2xl bg-slate-100/70 p-4 text-sm sm:grid-cols-3">
             <li className="flex items-center gap-2"><Truck className="h-4 w-4 shrink-0 text-brand-600" /> {p.shippingFee ? `Postage ${formatMoney(p.shippingFee)}` : "Free postage"}</li>
             <li className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0 text-brand-600" /> {p.pickupAvailable ? "Free campus pickup" : "Delivery only"}</li>
-            <li className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 shrink-0 text-brand-600" /> Secure Stripe payment</li>
+            <li className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 shrink-0 text-brand-600" /> Secure FPX, card or e-wallet payment</li>
           </ul>
           {affiliate?.status === "ACTIVE" && p.affiliateRate > 0 && session?.user.id !== p.seller.userId && (
             <div className="mt-4"><ShareButton code={affiliate.code} path={`/products/${p.slug}`} rate={p.affiliateRate} /></div>
