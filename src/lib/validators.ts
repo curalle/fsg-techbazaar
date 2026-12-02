@@ -1,9 +1,15 @@
 import { z } from "zod";
 
 export const registerSchema = z.object({
-  name: z.string().trim().min(2, "Name is too short").max(80),
-  email: z.string().trim().toLowerCase().email("Enter a valid email"),
-  password: z.string().min(8, "Use at least 8 characters").max(100),
+  name: z.string().trim().min(2, "Name is too short").max(80).regex(/^[\p{L} .'@/-]+$/u, "Use letters only in your name"),
+  email: z.string().trim().toLowerCase().email("Enter a valid email").max(120),
+  memberType: z.enum(["STUDENT", "STAFF", "PUBLIC"]).optional(),
+  memberNo: z.string().trim().toUpperCase().max(20).optional(),
+  password: z
+    .string()
+    .min(8, "Use at least 8 characters")
+    .max(100)
+    .refine((p) => /[A-Za-z]/.test(p) && /\d/.test(p), "Use both letters and numbers in your password"),
 });
 
 export const sellerRegisterSchema = z.object({

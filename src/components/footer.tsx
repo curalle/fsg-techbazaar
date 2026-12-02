@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { getSession } from "@/lib/auth";
 import { Logo } from "./logo";
 
-export function Footer() {
+export async function Footer() {
+  const user = (await getSession())?.user;
+  const member = Boolean(user?.member);
   return (
     <footer className="mt-20 border-t border-slate-200 bg-white">
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-5">
@@ -11,9 +14,23 @@ export function Footer() {
             The FSG student marketplace for innovative products and services. Buy, sell, book and earn with fellow students, with secure Stripe checkout.
           </p>
         </div>
-        <FooterCol title="Shop" links={[["All products", "/products"], ["Services", "/services"], ["Today's deals", "/products?deals=1"], ["Track an order", "/track"]]} />
-        <FooterCol title="Earn" links={[["Start selling", "/seller/register"], ["Siswapreneur", "/siswapreneur"], ["Become a rider", "/siswarunner/join"], ["Seller dashboard", "/seller"]]} />
-        <FooterCol title="Campus" links={[["SiswaRunner", "/siswarunner"], ["Student board", "/board"], ["Faculties", "/faculties"], ["My orders", "/account/orders"]]} />
+        <FooterCol title="Shop" links={[["All products", "/products"], ["Today's deals", "/products?deals=1"], ["Track an order", "/track"], ["Faculties", "/faculties"]]} />
+        {member ? (
+          <>
+            <FooterCol title="Earn" links={[["Start selling", "/seller/register"], ["Siswapreneur", "/siswapreneur"], ["Become a rider", "/siswarunner/join"], ["Seller dashboard", "/seller"]]} />
+            <FooterCol title="Campus" links={[["Services", "/services"], ["SiswaRunner", "/siswarunner"], ["Student board", "/board"], ["My orders", "/account/orders"]]} />
+          </>
+        ) : user ? (
+          <>
+            <FooterCol title="Sell" links={[["Start selling", "/seller/register"], ["Seller dashboard", "/seller"]]} />
+            <FooterCol title="Campus" links={[["Services", "/services"], ["SiswaRunner", "/siswarunner"], ["My orders", "/account/orders"]]} />
+          </>
+        ) : (
+          <>
+            <FooterCol title="Sell" links={[["Start selling", "/seller/register"], ["Seller dashboard", "/seller"]]} />
+            <FooterCol title="Account" links={[["Sign in", "/login"], ["Create an account", "/register"]]} />
+          </>
+        )}
       </div>
       <div className="border-t border-slate-100 py-5 text-center text-xs text-slate-400">
         © {new Date().getFullYear()} FSG TechBazaar. Payments processed securely by Stripe.

@@ -47,3 +47,10 @@ export function timeAgo(d: Date | string) {
   for (const [n, u] of units) if (s >= n) return `${Math.floor(s / n)}${u} ago`;
   return "just now";
 }
+
+/** "Nur Aisyah Rahman" -> "Nur Aisyah R." so full names aren't shown to the public. */
+export function publicName(name: string) {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0];
+  return `${parts.slice(0, -1).join(" ")} ${parts[parts.length - 1][0].toUpperCase()}.`;
+}

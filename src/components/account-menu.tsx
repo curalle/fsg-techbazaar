@@ -5,7 +5,7 @@ import { signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, User } from "lucide-react";
 
-type U = { name: string; email: string; role: "CUSTOMER" | "SELLER" | "ADMIN" } | null;
+type U = { name: string; email: string; role: "CUSTOMER" | "SELLER" | "ADMIN"; member?: boolean } | null;
 
 export function AccountMenu({ user }: { user: U }) {
   const [open, setOpen] = useState(false);
@@ -47,10 +47,14 @@ export function AccountMenu({ user }: { user: U }) {
           <Link href="/account/orders" className="menu-item">My orders</Link>
           <Link href="/account/bookings" className="menu-item">My bookings</Link>
           <Link href="/wishlist" className="menu-item">Wishlist</Link>
-          <div className="my-1 border-t border-slate-100" />
-          <Link href="/siswapreneur" className="menu-item">Siswapreneur</Link>
-          <Link href="/siswarunner/join" className="menu-item">My rider profile</Link>
-          <Link href="/board/new" className="menu-item">Post on the board</Link>
+          {user.member && (
+            <>
+              <div className="my-1 border-t border-slate-100" />
+              <Link href="/siswapreneur" className="menu-item">Siswapreneur</Link>
+              <Link href="/siswarunner/join" className="menu-item">My rider profile</Link>
+              <Link href="/board/new" className="menu-item">Post on the board</Link>
+            </>
+          )}
           <div className="my-1 border-t border-slate-100" />
           {user.role === "CUSTOMER" ? (
             <Link href="/seller/register" className="menu-item">Become a seller</Link>

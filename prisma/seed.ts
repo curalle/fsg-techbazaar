@@ -145,6 +145,7 @@ async function main() {
   }
 
   await prisma.wishlistItem.createMany({ data: products.slice(0, 4).map((p) => ({ userId: customer.id, productId: p.id })) });
+  await prisma.user.updateMany({ where: { emailVerified: null }, data: { emailVerified: new Date() } }); // demo accounts count as verified
   console.log("Seed complete. Logins (password123): customer@fsg.test · seller@fsg.test · tutor@fsg.test · siswa1@fsg.test · rider1@fsg.test · admin@fsg.test");
 }
 

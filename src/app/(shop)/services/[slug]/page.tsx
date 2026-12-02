@@ -5,7 +5,7 @@ import { BadgeCheck, CalendarClock, Clock, MapPin, Store } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { publicService } from "@/lib/queries";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, publicName } from "@/lib/format";
 import { hoursSummary, openSlots } from "@/lib/booking";
 import { Gallery } from "@/components/gallery";
 import { Stars } from "@/components/stars";
@@ -77,7 +77,7 @@ export default async function ServicePage({ params }: Params) {
             {s.reviews.length === 0 && <li className="text-sm text-slate-500">No reviews yet.</li>}
             {s.reviews.map((r) => (
               <li key={r.id} className="card p-4">
-                <div className="flex items-center justify-between"><p className="text-sm font-semibold">{r.user.name}</p><Stars rating={r.rating} /></div>
+                <div className="flex items-center justify-between"><p className="text-sm font-semibold">{publicName(r.user.name)}</p><Stars rating={r.rating} /></div>
                 <p className="mt-1 text-sm text-slate-600">{r.comment}</p>
               </li>
             ))}

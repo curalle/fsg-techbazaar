@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getSession, requireUser } from "@/lib/auth";
+import { getSession, requireMember } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import type { FormState } from "@/components/forms/action-form";
+import { rateLimit, TOO_MANY } from "@/lib/rate-limit";
 
 const photo = z
   .string()
@@ -30,7 +31,7 @@ const riderSchema = z.object({
 });
 
 export async function saveRider(_: FormState, form: FormData): Promise<FormState> {
-  const user = await requireUser(undefined, "/siswarunner/join");
+  const user = await requireMember("/siswarunner/join");
   const parsed = riderSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: first(parsed.error) };
   const d = { ...parsed.data, whatsapp: parsed.data.whatsapp || null, photo: parsed.data.photo || null, about: parsed.data.about || null };
@@ -46,7 +47,7 @@ export async function saveRider(_: FormState, form: FormData): Promise<FormState
 }
 
 export async function toggleRiderAvailable() {
-  const user = await requireUser(undefined, "/siswarunner/join");
+  const user = await requireMember("/siswarunner/join");
   const rider = await prisma.rider.findUnique({ where: { userId: user.id } });
   if (rider) await prisma.rider.update({ where: { id: rider.id }, data: { available: !rider.available } });
   revalidatePath("/siswarunner", "layout");
@@ -75,7 +76,7 @@ const affiliateSchema = z.object({
 });
 
 export async function joinSiswapreneur(_: FormState, form: FormData): Promise<FormState> {
-  const user = await requireUser(undefined, "/siswapreneur");
+  const user = await requireMember("/siswapreneur");
   const parsed = affiliateSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: first(parsed.error) };
   if (await prisma.affiliate.findUnique({ where: { userId: user.id } })) redirect("/siswapreneur");
@@ -87,7 +88,7 @@ export async function joinSiswapreneur(_: FormState, form: FormData): Promise<Fo
 }
 
 export async function updateSiswapreneur(_: FormState, form: FormData): Promise<FormState> {
-  const user = await requireUser(undefined, "/siswapreneur");
+  const user = await requireMember("/siswapreneur");
   const parsed = affiliateSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: first(parsed.error) };
   await prisma.affiliate.update({ where: { userId: user.id }, data: { phone: parsed.data.phone || null, bankInfo: parsed.data.bankInfo || null } });
@@ -109,11 +110,12 @@ const postSchema = z.object({
 });
 
 export async function createPost(_: FormState, form: FormData): Promise<FormState> {
-  const user = await requireUser(undefined, "/board/new");
+  const user = await requireMember("/board/new");
   const parsed = postSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: first(parsed.error) };
   const d = parsed.data;
   if (d.kind === "NOTICE" && user.role !== "ADMIN") return { error: "Only the admin can post official notices." };
+  if (!(await rateLimit(`post:${user.id}`, 10, 86400))) return { error: "You've reached today's limit of 10 posts. Please try again tomorrow." };
   const recent = await prisma.post.count({ where: { authorId: user.id, createdAt: { gt: new Date(Date.now() - 6e4) } } });
   if (recent >= 2) return { error: "You're posting very fast. Please wait a minute." };
   const faculty = d.facultyId ? await prisma.faculty.findUnique({ where: { id: d.facultyId } }) : null;
@@ -131,6 +133,8 @@ export async function createPost(_: FormState, form: FormData): Promise<FormStat
 export async function replyToPost(_: FormState, form: FormData): Promise<FormState> {
   const session = await getSession();
   if (!session?.user) return { error: "Please sign in to reply." };
+  if (!session.user.member) return { error: "The student board is for UiTM students and staff." };
+  if (!(await rateLimit(`reply:${session.user.id}`, 20, 600))) return { error: TOO_MANY };
   const parsed = z.object({ postId: z.string(), body: z.string().trim().min(2, "Write a reply first").max(2000) }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: first(parsed.error) };
   const post = await prisma.post.findFirst({ where: { id: parsed.data.postId, hidden: false } });
@@ -142,7 +146,7 @@ export async function replyToPost(_: FormState, form: FormData): Promise<FormSta
 
 /** Authors can remove their own posts and replies; admins can remove anything. */
 export async function removeOwnContent(form: FormData) {
-  const user = await requireUser(undefined, "/board");
+  const user = await requireMember("/board");
   const { id, type } = z.object({ id: z.string(), type: z.enum(["post", "reply"]) }).parse(Object.fromEntries(form));
   const admin = user.role === "ADMIN";
   if (type === "post") {

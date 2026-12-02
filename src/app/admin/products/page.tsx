@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { formatMoney } from "@/lib/format";
 import { StatusBadge } from "@/components/status-badge";
 import { moderateProduct } from "@/app/actions/admin";
+import { flagText, looksLikeOffPlatform } from "@/lib/moderation";
+import { AlertTriangle } from "lucide-react";
 
 const TABS: (ProductStatus | "ALL")[] = ["PENDING", "ACTIVE", "REJECTED", "ALL"];
 
@@ -17,6 +19,13 @@ export default async function AdminProducts({ searchParams }: { searchParams: Pr
     take: 100,
     include: { seller: { select: { storeName: true } }, category: { select: { name: true } } },
   });
+  // Automatic pre-check: flagged listings show a warning and are listed first.
+  const flags = new Map(products.map((p) => {
+    const hits = flagText(p.title, p.description, p.brand, JSON.stringify(p.specs ?? {}));
+    if (looksLikeOffPlatform(p.description)) hits.push("Outside links or chat links in the description");
+    return [p.id, hits];
+  }));
+  products.sort((a, b) => flags.get(b.id)!.length - flags.get(a.id)!.length);
 
   const Btn = ({ id, action, label, className }: { id: string; action: string; label: React.ReactNode; className: string }) => (
     <form action={moderateProduct}>
@@ -51,6 +60,12 @@ export default async function AdminProducts({ searchParams }: { searchParams: Pr
               </div>
             </div>
             <p className="line-clamp-3 px-4 text-xs text-slate-500">{p.description}</p>
+            {flags.get(p.id)!.length > 0 && (
+              <div className="mx-4 mt-3 flex gap-2 rounded-xl bg-rose-50 p-3 text-xs text-rose-800 ring-1 ring-rose-200">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <p><span className="font-semibold">Check before approving:</span> {flags.get(p.id)!.join(", ")}</p>
+              </div>
+            )}
             <div className="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3">
               <StatusBadge status={p.status} />
               <div className="flex gap-2">

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getSession, requireSeller } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isSlotOpen } from "@/lib/booking";
+import { rateLimit, TOO_MANY } from "@/lib/rate-limit";
 
 export type BookingState = { error: string; ok?: boolean };
 
@@ -18,6 +19,7 @@ const bookSchema = z.object({
 export async function bookService(_: BookingState, form: FormData): Promise<BookingState> {
   const session = await getSession();
   if (!session?.user) return { error: "Please sign in to book." };
+  if (!(await rateLimit(`book:${session.user.id}`, 10, 3600))) return { error: TOO_MANY };
   const parsed = bookSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { productId, phone, note } = parsed.data;

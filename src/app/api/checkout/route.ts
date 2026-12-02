@@ -5,8 +5,10 @@ import { checkoutSchema } from "@/lib/validators";
 import { CheckoutError, startCheckout } from "@/lib/orders";
 import { isStripeConfigured } from "@/lib/stripe";
 import { REF_COOKIE } from "@/lib/affiliate";
+import { clientIp, rateLimit, TOO_MANY } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
+  if (!(await rateLimit(`checkout:${await clientIp(req.headers)}`, 15, 600))) return NextResponse.json({ error: TOO_MANY }, { status: 429 });
   const parsed = checkoutSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Your cart is empty or invalid" }, { status: 400 });
   if (!isStripeConfigured()) {

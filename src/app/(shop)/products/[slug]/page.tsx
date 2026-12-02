@@ -5,7 +5,7 @@ import { BadgeCheck, MapPin, ShieldCheck, Store, Truck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { cardSelect, publicProduct, savedIds } from "@/lib/queries";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, publicName } from "@/lib/format";
 import { Stars } from "@/components/stars";
 import { Gallery } from "@/components/gallery";
 import { BuyBox } from "@/components/buy-box";
@@ -206,7 +206,7 @@ export default async function ProductPage({ params }: Params) {
                   <div className="flex items-center gap-3">
                     <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">{r.user.name.slice(0, 1)}</span>
                     <div>
-                      <p className="text-sm font-semibold">{r.user.name}</p>
+                      <p className="text-sm font-semibold">{publicName(r.user.name)}</p>
                       {purchasedBy.has(r.userId) && <p className="text-xs font-medium text-emerald-600">Verified purchase</p>}
                     </div>
                   </div>
