@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { markOrderPaid } from "@/lib/orders";
 import { getBill, verifyBillplzSignature } from "@/lib/payments/billplz";
+import { confirmPassBill } from "@/lib/pass-payments";
 
 /**
  * Billplz payment callback (server to server, form-encoded, signed with X Signature).
@@ -14,7 +15,18 @@ export async function POST(req: Request) {
   if (params.paid !== "true") return NextResponse.json({ received: true });
 
   const order = await prisma.order.findUnique({ where: { stripeSessionId: params.id } });
-  if (!order) return NextResponse.json({ error: "Unknown bill" }, { status: 404 });
+  if (!order) {
+    // Not an order: maybe a monthly listing fee for services or SiswaRunner.
+    const pass = await prisma.listingPass.findUnique({ where: { billId: params.id } });
+    if (!pass) return NextResponse.json({ error: "Unknown bill" }, { status: 404 });
+    try {
+      if ((await confirmPassBill(pass)) === "mismatch") return NextResponse.json({ error: "Bill not paid or amount mismatch" }, { status: 409 });
+    } catch (err) {
+      console.error("billplz pass callback failed", err);
+      return NextResponse.json({ error: "Handler failed" }, { status: 500 });
+    }
+    return NextResponse.json({ received: true });
+  }
 
   try {
     const bill = await getBill(params.id);

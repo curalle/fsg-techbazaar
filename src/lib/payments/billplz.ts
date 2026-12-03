@@ -84,6 +84,27 @@ export function verifyBillplzSignature(params: Record<string, string>) {
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
+/** Creates a Billplz bill. Paid bills come back through /api/webhooks/billplz and /checkout/billplz. */
+export async function createBill(input: { email: string; name?: string | null; mobile?: string | null; amount: number; description: string; referenceLabel: string; reference: string }) {
+  const form = new URLSearchParams({
+    collection_id: process.env.BILLPLZ_COLLECTION_ID ?? "",
+    email: input.email,
+    name: (input.name || input.email.split("@")[0]).slice(0, 255),
+    amount: String(input.amount),
+    callback_url: `${siteUrl()}/api/webhooks/billplz`,
+    redirect_url: `${siteUrl()}/checkout/billplz`,
+    description: input.description.slice(0, 200),
+    reference_1_label: input.referenceLabel.slice(0, 20),
+    reference_1: input.reference.slice(0, 120),
+  });
+  if (input.mobile) form.set("mobile", input.mobile);
+  return call<BillplzBill>("/v3/bills", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: form.toString(),
+  });
+}
+
 export const billplzGateway: PaymentGateway = {
   id: "billplz",
   label: "FPX online banking, cards and e-wallets (Billplz)",
@@ -91,22 +112,10 @@ export const billplzGateway: PaymentGateway = {
 
   async createCheckout({ orderNumber, email, name, totalAmount, mobile }) {
     if (!email) throw new Error("Billplz needs the buyer's email");
-    const form = new URLSearchParams({
-      collection_id: process.env.BILLPLZ_COLLECTION_ID ?? "",
-      email,
-      name: (name || email.split("@")[0]).slice(0, 255),
-      amount: String(totalAmount),
-      callback_url: `${siteUrl()}/api/webhooks/billplz`,
-      redirect_url: `${siteUrl()}/checkout/billplz`,
-      description: `${BRAND} order #${orderNumber}`.slice(0, 200),
-      reference_1_label: "Order",
-      reference_1: String(orderNumber),
-    });
-    if (mobile) form.set("mobile", mobile);
-    const bill = await call<BillplzBill>("/v3/bills", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: form.toString(),
+    const bill = await createBill({
+      email, name, mobile, amount: totalAmount,
+      description: `${BRAND} order #${orderNumber}`,
+      referenceLabel: "Order", reference: String(orderNumber),
     });
     return { url: bill.url, sessionId: bill.id };
   },

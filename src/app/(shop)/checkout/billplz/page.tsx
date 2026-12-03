@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { cancelOrder, markOrderPaid } from "@/lib/orders";
 import { getBill, verifyBillplzSignature } from "@/lib/payments/billplz";
+import { confirmPassBill, PASS_RETURN } from "@/lib/pass-payments";
 
 export const metadata = { robots: { index: false } };
 
@@ -18,7 +19,21 @@ export default async function BillplzReturn({ searchParams }: { searchParams: Pr
   if (!id || !verifyBillplzSignature(params)) redirect("/cart?cancelled=1");
 
   const order = await prisma.order.findUnique({ where: { stripeSessionId: id } });
-  if (!order) redirect("/cart?cancelled=1");
+  if (!order) {
+    // A monthly listing fee for services or SiswaRunner.
+    const pass = await prisma.listingPass.findUnique({ where: { billId: id } });
+    if (!pass) redirect("/cart?cancelled=1");
+    let result: Awaited<ReturnType<typeof confirmPassBill>> | "unknown" = "unknown";
+    try {
+      result = await confirmPassBill(pass);
+    } catch (err) {
+      console.error("billplz pass return check failed", err);
+    }
+    if (result === "paid") redirect(`${PASS_RETURN[pass.kind]}?paid=1`);
+    if (result === "unknown" && params["billplz[paid]"] === "true") redirect(`${PASS_RETURN[pass.kind]}?processing=1`);
+    if (pass.status === "PENDING") await prisma.listingPass.updateMany({ where: { id: pass.id, status: "PENDING" }, data: { status: "CANCELLED" } });
+    redirect(`${PASS_RETURN[pass.kind]}?cancelled=1`);
+  }
 
   if (order.status !== "PAID") {
     let paid = false;

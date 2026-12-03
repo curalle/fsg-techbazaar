@@ -18,7 +18,6 @@ export const cardSelect = {
 } as const;
 
 export const publicProduct = { status: "ACTIVE", type: "PRODUCT", seller: { status: "APPROVED" } } as const;
-export const publicService = { status: "ACTIVE", type: "SERVICE", seller: { status: "APPROVED" } } as const;
 
 /** Product ids the signed-in user has saved, so cards can render the filled heart. */
 export async function savedIds(): Promise<Set<string>> {

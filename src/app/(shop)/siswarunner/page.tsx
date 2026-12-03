@@ -5,6 +5,7 @@ import { Bike, Search, ShieldCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { RiderCard } from "@/components/rider-card";
+import { publicRiderWhere } from "@/lib/passes";
 
 export const metadata: Metadata = {
   title: "SiswaRunner: student riders",
@@ -16,7 +17,7 @@ export default async function SiswaRunnerPage({ searchParams }: { searchParams: 
   const q = sp.q?.trim();
   const onlyAvailable = sp.available === "1";
   const where: Prisma.RiderWhereInput = {
-    status: "APPROVED",
+    ...(await publicRiderWhere()),
     ...(onlyAvailable && { available: true }),
     ...(q && { OR: ["name", "area", "vehicle", "about"].map((f) => ({ [f]: { contains: q, mode: "insensitive" } })) }),
   };

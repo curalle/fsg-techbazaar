@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { publicService } from "@/lib/queries";
+import { publicServiceWhere } from "@/lib/passes";
 import { ServiceCard } from "@/components/service-card";
 
 export const metadata: Metadata = { title: "Student services", description: "Book tutors, repairs, photographers, barbers and more from FSG students." };
@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Student services", description: "Boo
 export default async function ServicesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
   const services = await prisma.product.findMany({
-    where: { ...publicService, ...(q && { OR: [{ title: { contains: q, mode: "insensitive" } }, { description: { contains: q, mode: "insensitive" } }] }) },
+    where: { ...(await publicServiceWhere()), ...(q && { OR: [{ title: { contains: q, mode: "insensitive" } }, { description: { contains: q, mode: "insensitive" } }] }) },
     orderBy: [{ featured: "desc" }, { soldCount: "desc" }, { rating: "desc" }],
   });
   return (
