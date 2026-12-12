@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Bike, Boxes, CalendarCheck, GraduationCap, Megaphone, Ticket, UserRoundCheck, CreditCard, LayoutDashboard, Mail, Package, Percent, Settings, ShoppingCart, Store, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, Bike, Boxes, CalendarCheck, GraduationCap, Megaphone, Ticket, UserRoundCheck, CreditCard, LayoutDashboard, Mail, Package, Percent, Settings, ShoppingCart, Store, Users, Wallet, type LucideIcon } from "lucide-react";
 
 const ICONS: Record<string, LucideIcon> = {
   dashboard: LayoutDashboard,
@@ -22,6 +22,7 @@ const ICONS: Record<string, LucideIcon> = {
   board: Megaphone,
   faculties: GraduationCap,
   mail: Mail,
+  pass: Wallet,
 };
 
 export type NavItem = { href: string; label: string; icon: string; exact?: boolean; badge?: number };
@@ -29,7 +30,7 @@ export type NavItem = { href: string; label: string; icon: string; exact?: boole
 export function DashboardNav({ items }: { items: NavItem[] }) {
   const path = usePathname();
   return (
-    <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:pb-0">
+    <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-y-auto lg:pb-3">
       {items.map((item) => {
         const Icon = ICONS[item.icon] ?? LayoutDashboard;
         const active = item.exact ? path === item.href : path.startsWith(item.href);

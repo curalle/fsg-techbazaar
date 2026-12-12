@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, Bike, CalendarClock, GraduationCap, Lock, MapPin, Megaphone, ShieldCheck, ShoppingBag, Store, Ticket, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { cardSelect, publicProduct, publicService, savedIds } from "@/lib/queries";
+import { cardSelect, publicProduct, savedIds } from "@/lib/queries";
+import { publicRiderWhere, publicServiceWhere } from "@/lib/passes";
 import { discountPercent, formatMoney } from "@/lib/format";
 import { ProductCard } from "@/components/product-card";
 import { ServiceCard } from "@/components/service-card";
@@ -25,6 +26,7 @@ export default async function HomePage() {
   const user = (await getSession())?.user;
   const member = Boolean(user); // signed in: services and riders
   const uitm = Boolean(user?.member); // verified UiTM: Siswapreneur, rider sign-up, board
+  const [publicService, publicRider] = await Promise.all([publicServiceWhere(now), publicRiderWhere(now)]);
   const [categories, deals, trending, newest, services, riders, posts, faculties, sellers, saved, counts] = await Promise.all([
     prisma.category.findMany({
       orderBy: { name: "asc" },
@@ -37,7 +39,7 @@ export default async function HomePage() {
       where: publicService, orderBy: [{ featured: "desc" }, { rating: "desc" }], take: 4,
       select: { id: true, slug: true, title: true, brand: true, price: true, images: true, rating: true, reviewCount: true, durationMins: true, location: true },
     }),
-    member ? prisma.rider.findMany({ where: { status: "APPROVED" }, orderBy: [{ available: "desc" }, { createdAt: "asc" }], take: 3 }) : [],
+    member ? prisma.rider.findMany({ where: publicRider, orderBy: [{ available: "desc" }, { createdAt: "asc" }], take: 3 }) : [],
     uitm ? prisma.post.findMany({ where: { hidden: false }, orderBy: [{ pinned: "desc" }, { createdAt: "desc" }], take: 4, select: postCardSelect }) : [],
     prisma.faculty.findMany({ orderBy: { shortName: "asc" }, select: { slug: true, shortName: true, name: true } }),
     prisma.seller.findMany({
@@ -51,7 +53,7 @@ export default async function HomePage() {
       prisma.product.count({ where: publicProduct }),
       prisma.product.count({ where: publicService }),
       prisma.seller.count({ where: { status: "APPROVED" } }),
-      prisma.rider.count({ where: { status: "APPROVED" } }),
+      prisma.rider.count({ where: publicRider }),
     ]),
   ]);
   const [productCount, serviceCount, sellerCount, riderCount] = counts;

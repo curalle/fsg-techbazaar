@@ -5,7 +5,9 @@ import { prisma } from "./prisma";
 import { mailEnabled, sendMail } from "./mail";
 import { BRAND, TAGLINE } from "./brand";
 import { BASE_URL } from "./url";
-import { formatMoney } from "./format";
+import { formatDate, formatMoney } from "./format";
+import { getSettings } from "./settings";
+import { listedUntil, monthlyFee, PASS_LABEL, publicServiceWhere } from "./passes";
 
 /*
  * Email notifications.
@@ -328,6 +330,69 @@ export async function notifyPayoutSent(payoutId: string) {
   });
 }
 
+// ---------- Monthly listing fees (services and SiswaRunner) ----------
+
+const PASS_PAGE = { SERVICE: "/seller/listing-fee", RIDER: "/siswarunner/join" } as const;
+const PASS_WHAT = { SERVICE: "Your services", RIDER: "Your SiswaRunner profile" } as const;
+
+export async function notifyPassPaid(passId: string) {
+  const pass = await prisma.listingPass.findUnique({ where: { id: passId }, include: { user: { select: { email: true, name: true } } } });
+  if (!pass || pass.status !== "PAID" || !pass.endsAt) return;
+  const months = `${pass.months} month${pass.months > 1 ? "s" : ""}`;
+  const until = formatDate(pass.endsAt);
+  await enqueue({
+    to: pass.user.email,
+    subject: `Receipt: ${PASS_LABEL[pass.kind]} (${months})`,
+    text: `Thanks! We received ${formatMoney(pass.amount)} for ${months} of the ${PASS_LABEL[pass.kind]}. ${PASS_WHAT[pass.kind]} will stay listed until ${until}.`,
+    html: layout({
+      heading: "Payment received",
+      bodyHtml: p(`Hi ${firstName(pass.user.name)}, thanks! We received <b>${esc(formatMoney(pass.amount))}</b> for ${months} of the ${esc(PASS_LABEL[pass.kind])}.`) + p(`${esc(PASS_WHAT[pass.kind])} will stay listed until <b>${esc(until)}</b>.`),
+      cta: { href: PASS_PAGE[pass.kind], label: "View my listing fee" },
+    }),
+  });
+}
+
+/**
+ * Daily: tells service sellers and riders 3 days before their listing is hidden, and on the day it is.
+ * Each person falls in each one-day window once, so nobody gets the same email twice.
+ */
+export async function sendPassReminders(now = new Date()) {
+  const s = await getSettings();
+  const day = 864e5;
+  const [sellers, riders] = await Promise.all([
+    prisma.seller.findMany({
+      where: { status: "APPROVED", products: { some: { type: "SERVICE", status: { in: ["ACTIVE", "PENDING"] } } } },
+      select: { servicePassUntil: true, user: { select: { email: true, name: true } } },
+    }),
+    prisma.rider.findMany({ where: { status: "APPROVED" }, select: { passUntil: true, user: { select: { email: true, name: true } } } }),
+  ]);
+  const people = [
+    ...sellers.map((x) => ({ kind: "SERVICE" as const, until: listedUntil(x.servicePassUntil, s), user: x.user })),
+    ...riders.map((x) => ({ kind: "RIDER" as const, until: listedUntil(x.passUntil, s), user: x.user })),
+  ];
+  const mails = [];
+  for (const x of people) {
+    const left = x.until.getTime() - now.getTime();
+    const soon = left >= 2 * day && left < 3 * day;
+    const hidden = left < 0 && left >= -day;
+    if (!soon && !hidden) continue;
+    const fee = formatMoney(monthlyFee(s, x.kind));
+    const what = x.kind === "SERVICE" ? { name: "Your services", are: "are", it: "them" } : { name: "Your SiswaRunner profile", are: "is", it: "it" };
+    const subject = soon ? `${PASS_LABEL[x.kind]} due on ${formatDate(x.until)}` : `${what.name} ${what.are} now hidden`;
+    const line = soon
+      ? `${what.name} will be hidden from ${BRAND} on ${formatDate(x.until)} unless you pay the ${PASS_LABEL[x.kind]} (${fee} a month).`
+      : `${what.name} ${what.are} hidden from ${BRAND} because the ${PASS_LABEL[x.kind]} (${fee} a month) is due. Pay it to show ${what.it} again straight away.`;
+    mails.push({
+      to: x.user.email,
+      subject,
+      text: `${line}\nPay here: ${BASE_URL}${PASS_PAGE[x.kind]}`,
+      html: layout({ heading: subject, bodyHtml: p(`Hi ${firstName(x.user.name)},`) + p(esc(line)), cta: { href: PASS_PAGE[x.kind], label: "Pay listing fee" } }),
+    });
+  }
+  await enqueue(mails);
+  return mails.length;
+}
+
 // ---------- Marketing emails ----------
 
 async function marketingRecipients(list: MailList, audience: "ALL" | "MEMBERS" | "SELLERS" = "ALL") {
@@ -378,7 +443,7 @@ export async function sendWeeklyDigest(force = false) {
   if (!force && settings.lastDigestAt && Date.now() - settings.lastDigestAt.getTime() < 6 * 86400e3) return 0;
   const since = new Date(Date.now() - 7 * 86400e3);
   const products = await prisma.product.findMany({
-    where: { status: "ACTIVE", seller: { status: "APPROVED" }, createdAt: { gt: since } },
+    where: { status: "ACTIVE", seller: { status: "APPROVED" }, createdAt: { gt: since }, OR: [{ type: "PRODUCT" }, await publicServiceWhere()] },
     orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
     take: 8,
     include: { seller: { select: { storeName: true } } },

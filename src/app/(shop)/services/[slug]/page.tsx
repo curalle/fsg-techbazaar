@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { BadgeCheck, CalendarClock, Clock, MapPin, Store } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { publicService } from "@/lib/queries";
+import { publicServiceWhere } from "@/lib/passes";
 import { formatDate, formatMoney, publicName } from "@/lib/format";
 import { hoursSummary, openSlots } from "@/lib/booking";
 import { Gallery } from "@/components/gallery";
@@ -13,9 +13,9 @@ import { BookingWidget } from "@/components/booking-widget";
 
 type Params = { params: Promise<{ slug: string }> };
 
-const load = (slug: string) =>
+const load = async (slug: string) =>
   prisma.product.findFirst({
-    where: { slug, ...publicService },
+    where: { slug, ...(await publicServiceWhere()) },
     include: { availability: true, seller: true, reviews: { orderBy: { createdAt: "desc" }, take: 10, include: { user: { select: { name: true } } } } },
   });
 

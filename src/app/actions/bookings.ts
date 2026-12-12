@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { isSlotOpen } from "@/lib/booking";
 import { rateLimit, TOO_MANY } from "@/lib/rate-limit";
 import { notifyBooking, safely } from "@/lib/notify";
+import { publicServiceWhere } from "@/lib/passes";
 
 export type BookingState = { error: string; ok?: boolean };
 
@@ -26,7 +27,7 @@ export async function bookService(_: BookingState, form: FormData): Promise<Book
   const { productId, phone, note } = parsed.data;
   const startsAt = new Date(parsed.data.startsAt);
 
-  const service = await prisma.product.findFirst({ where: { id: productId, type: "SERVICE", status: "ACTIVE", seller: { status: "APPROVED" } }, include: { seller: true } });
+  const service = await prisma.product.findFirst({ where: { id: productId, ...(await publicServiceWhere()) }, include: { seller: true } });
   if (!service || !service.durationMins) return { error: "This service is no longer available." };
   if (service.seller.userId === session.user.id) return { error: "You can't book your own service." };
   if (!(await isSlotOpen(productId, startsAt))) return { error: "Sorry, that slot was just taken. Please pick another time." };

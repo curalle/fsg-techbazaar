@@ -123,6 +123,7 @@ model User {
   affiliate     Affiliate?
   posts         Post[]
   replies       PostReply[]
+  listingPasses ListingPass[]
 
   @@index([memberType, memberNo])
 }
@@ -160,6 +161,8 @@ model Seller {
   bankName        String?
   bankAccountName String?
   bankAccountNo   String?
+  // Monthly listing fee for services: services are public only while this is in the future (or during the free period).
+  servicePassUntil DateTime?
   createdAt       DateTime     @default(now())
   products        Product[]
   orderItems      OrderItem[]
@@ -329,6 +332,43 @@ model PlatformSetting {
   shippingFlat   Int    @default(1000)
   freeShippingAt Int    @default(20000)
   lastDigestAt   DateTime?
+  // Monthly listing fees (minor units). Services and SiswaRunner are free until listingFreeUntil.
+  serviceFeeMonthly Int       @default(1000)
+  riderFeeMonthly   Int       @default(500)
+  listingFreeUntil  DateTime?
+}
+
+enum PassKind {
+  SERVICE
+  RIDER
+}
+
+enum PassStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+/// A monthly listing fee payment: service sellers (PassKind.SERVICE) and SiswaRunner riders (PassKind.RIDER).
+model ListingPass {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      PassKind
+  months    Int
+  amount    Int // minor units
+  status    PassStatus @default(PENDING)
+  method    String     @default("billplz") // or "manual" when the admin records a cash/bank payment
+  billId    String?    @unique
+  paymentUrl String?
+  note      String?
+  startsAt  DateTime?
+  endsAt    DateTime?
+  paidAt    DateTime?
+  createdAt DateTime   @default(now())
+
+  @@index([kind, status, createdAt])
+  @@index([userId])
 }
 
 /// Emails waiting to be sent. Sending happens after the response and on the daily cron, with retries.
@@ -415,6 +455,8 @@ model Rider {
   about     String?
   status    RiderStatus @default(PENDING)
   available Boolean     @default(true)
+  // Monthly SiswaRunner fee: the rider is listed only while this is in the future (or during the free period).
+  passUntil DateTime?
   createdAt DateTime    @default(now())
 }
 

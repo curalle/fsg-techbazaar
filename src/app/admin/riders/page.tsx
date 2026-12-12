@@ -5,12 +5,15 @@ import { formatDate, waLink } from "@/lib/format";
 import { setRiderStatus } from "@/app/actions/admin";
 import { StatusBadge } from "@/components/status-badge";
 import { RiderAvatar } from "@/components/rider-card";
+import { getSettings } from "@/lib/settings";
+import { passStatus } from "@/lib/passes";
 
 const TABS: (RiderStatus | "ALL")[] = ["PENDING", "APPROVED", "SUSPENDED", "ALL"];
 
 export default async function AdminRiders({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const sp = await searchParams;
   const tab = TABS.includes(sp.status as RiderStatus) ? (sp.status as RiderStatus | "ALL") : "ALL";
+  const settings = await getSettings();
   const riders = await prisma.rider.findMany({
     where: tab === "ALL" ? {} : { status: tab },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
@@ -49,6 +52,7 @@ export default async function AdminRiders({ searchParams }: { searchParams: Prom
               <div className="flex gap-2"><dt className="w-16 shrink-0 text-slate-500">Vehicle</dt><dd>{r.vehicle}</dd></div>
               <div className="flex gap-2"><dt className="w-16 shrink-0 text-slate-500">Rates</dt><dd>{r.rates}</dd></div>
               <div className="flex gap-2"><dt className="w-16 shrink-0 text-slate-500">Joined</dt><dd>{formatDate(r.createdAt)}</dd></div>
+              <div className="flex gap-2"><dt className="w-16 shrink-0 text-slate-500">Fee</dt><dd className={passStatus(r.passUntil, settings).listed ? "" : "font-medium text-rose-600"}>{passStatus(r.passUntil, settings).text}</dd></div>
             </dl>
             {r.about && <p className="mt-3 text-sm text-slate-500">{r.about}</p>}
             <div className="mt-auto flex justify-end gap-2 pt-4">
