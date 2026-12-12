@@ -3,6 +3,7 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 import { BASE_URL } from "@/lib/url";
 import { BRAND, TAGLINE } from "@/lib/brand";
+import { RegisterServiceWorker } from "@/components/register-sw";
 
 const url = BASE_URL;
 
@@ -15,6 +16,8 @@ export const metadata: Metadata = {
   openGraph: { type: "website", siteName: BRAND, url },
   twitter: { card: "summary_large_image" },
   robots: { index: true, follow: true },
+  applicationName: BRAND,
+  appleWebApp: { capable: true, title: BRAND, statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = { themeColor: "#1d53f1", width: "device-width", initialScale: 1 };
@@ -27,6 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="min-h-screen font-sans">
         <Providers>{children}</Providers>
+        <RegisterServiceWorker />
       </body>
     </html>
   );
