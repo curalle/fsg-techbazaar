@@ -17,12 +17,12 @@ export function DashboardShell({
 }) {
   return (
     <div className="min-h-screen bg-slate-50 lg:grid lg:grid-cols-[260px_1fr]">
-      <aside className="relative border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r">
+      <aside className="relative border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between px-5 py-4 lg:py-6">
           <Logo href={nav[0].href} suffix={area} />
         </div>
         <DashboardNav items={nav} />
-        <div className="hidden border-t border-slate-100 px-5 py-4 text-sm lg:absolute lg:bottom-0 lg:block lg:w-[259px]">
+        <div className="hidden border-t border-slate-100 px-5 py-4 text-sm lg:block lg:shrink-0">
           <p className="truncate font-medium">{user.name}</p>
           <p className="truncate text-xs text-slate-500">{user.email}</p>
           <Link href="/" className="mt-3 inline-block text-xs font-medium text-brand-600 hover:underline">← Back to store</Link>

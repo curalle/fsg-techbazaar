@@ -3,18 +3,38 @@
 @tailwind utilities;
 
 @layer base {
-  html { -webkit-tap-highlight-color: transparent; }
+  html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
   body { @apply bg-slate-50 text-slate-800 antialiased; }
   th, td { @apply whitespace-nowrap; }
+  /* Clear keyboard focus everywhere, without rings on mouse clicks */
+  a, button, summary, [role="button"], input[type="checkbox"], input[type="radio"] { @apply outline-none focus-visible:ring-4 focus-visible:ring-brand-200 focus-visible:ring-offset-1; }
 }
 
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60; }
-  .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700; }
-  .btn-secondary { @apply btn border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50; }
+  .btn { @apply inline-flex select-none items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition duration-150 active:scale-[.97] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60; }
+  .btn-primary { @apply btn bg-brand-600 text-white shadow-sm shadow-brand-600/20 hover:-translate-y-px hover:bg-brand-700 hover:shadow-md hover:shadow-brand-600/25; }
+  .btn-secondary { @apply btn border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900; }
   .btn-danger { @apply btn bg-rose-600 text-white hover:bg-rose-700; }
-  .input { @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-100; }
+  .input { @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-brand-500 focus:ring-4 focus:ring-brand-100; }
   .label { @apply mb-1.5 block text-sm font-medium text-slate-700; }
   .card { @apply rounded-2xl border border-slate-200 bg-white; }
+  .card-hover { @apply transition duration-200 hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-card active:translate-y-0 active:scale-[.99]; }
   .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium; }
+  .chip { @apply inline-flex shrink-0 items-center rounded-full bg-white px-3 py-1.5 text-sm font-medium text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-slate-900 hover:ring-slate-300 active:scale-95; }
+  .chip-active { @apply bg-slate-900 text-white ring-slate-900 hover:bg-slate-800 hover:text-white hover:ring-slate-800; }
+  .nav-link { @apply relative inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 transition hover:bg-slate-100 hover:text-brand-700 active:scale-95; }
+  .menu-item { @apply block px-4 py-2 transition hover:bg-slate-50 hover:pl-5 hover:text-brand-700; }
+}
+
+@layer utilities {
+  .animate-pop { animation: pop 140ms ease-out; transform-origin: top right; }
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: scale(.96) translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
 }

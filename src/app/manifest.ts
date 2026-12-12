@@ -1,12 +1,13 @@
 import type { MetadataRoute } from "next";
+import { BRAND, TAGLINE } from "@/lib/brand";
 
 // Web app manifest: lets phones "install" the store and is what the Android app is built from.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "FSG TechBazaar",
-    short_name: "TechBazaar",
-    description: "Genuine electronics from trusted sellers across Malaysia.",
+    name: BRAND,
+    short_name: BRAND,
+    description: `${BRAND}: ${TAGLINE}`,
     start_url: "/",
     scope: "/",
     display: "standalone",

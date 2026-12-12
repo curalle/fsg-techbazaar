@@ -6,10 +6,16 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = BASE_URL;
-  const products = await prisma.product.findMany({ where: { status: "ACTIVE" }, select: { slug: true, updatedAt: true } });
+  const [products, faculties] = await Promise.all([
+    prisma.product.findMany({ where: { status: "ACTIVE" }, select: { slug: true, type: true, updatedAt: true } }),
+    prisma.faculty.findMany({ select: { slug: true } }),
+  ]);
   return [
     { url: base, changeFrequency: "daily", priority: 1 },
     { url: `${base}/products`, changeFrequency: "daily", priority: 0.9 },
-    ...products.map((p) => ({ url: `${base}/products/${p.slug}`, lastModified: p.updatedAt, priority: 0.7 })),
+    { url: `${base}/faculties`, changeFrequency: "weekly", priority: 0.6 },
+    // Members-only pages (services, riders, board) are left out on purpose.
+    ...products.filter((p) => p.type === "PRODUCT").map((p) => ({ url: `${base}/products/${p.slug}`, lastModified: p.updatedAt, priority: 0.7 })),
+    ...faculties.map((f) => ({ url: `${base}/faculties/${f.slug}`, priority: 0.6 })),
   ];
 }

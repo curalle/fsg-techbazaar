@@ -7,6 +7,8 @@ import { getSettings } from "@/lib/settings";
 import { StatCard } from "@/components/stat-card";
 import { StatusBadge } from "@/components/status-badge";
 import { ConnectStripeButton } from "@/components/seller/connect-stripe-button";
+import { BankDetailsForm } from "@/components/seller/bank-details-form";
+import { autoPayouts } from "@/lib/payments";
 
 export default async function PayoutsPage({ searchParams }: { searchParams: Promise<{ connected?: string }> }) {
   let { seller } = await requireSeller();
@@ -28,8 +30,26 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
     prisma.payout.findMany({ where: { sellerId: seller.id }, orderBy: { createdAt: "desc" }, take: 50, include: { order: { select: { number: true } } } }),
   ]);
 
+  const auto = autoPayouts();
+  const hasBank = Boolean(seller.bankAccountNo);
   return (
     <div className="space-y-6">
+      {!auto ? (
+        <div className="card space-y-4 p-6">
+          <div className="flex items-start gap-4">
+            <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${hasBank ? "bg-emerald-100 text-emerald-600" : "bg-brand-50 text-brand-600"}`}>
+              {hasBank ? <CheckCircle2 className="h-6 w-6" /> : <CreditCard className="h-6 w-6" />}
+            </span>
+            <div>
+              <h2 className="font-semibold">{hasBank ? "Your bank account is set" : "Add your bank account to get paid"}</h2>
+              <p className="text-sm text-slate-500">
+                Buyers pay through Billplz. After each paid order, the admin transfers your share to this account. The platform commission is {Math.round(settings.commissionRate * 100)}%.
+              </p>
+            </div>
+          </div>
+          <BankDetailsForm bank={{ bankName: seller.bankName ?? "", bankAccountName: seller.bankAccountName ?? "", bankAccountNo: seller.bankAccountNo ?? "" }} />
+        </div>
+      ) : (
       <div className="card flex flex-wrap items-center gap-5 p-6">
         <span className={`grid h-12 w-12 place-items-center rounded-xl ${seller.payoutsEnabled ? "bg-emerald-100 text-emerald-600" : "bg-brand-50 text-brand-600"}`}>
           {seller.payoutsEnabled ? <CheckCircle2 className="h-6 w-6" /> : <CreditCard className="h-6 w-6" />}
@@ -45,10 +65,11 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
         </div>
         <ConnectStripeButton connected={seller.payoutsEnabled} started={Boolean(seller.stripeAccountId)} />
       </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Paid out" value={formatMoney(paid._sum.amount ?? 0)} hint="Transferred to your Stripe account" />
-        <StatCard label="Pending" value={formatMoney(pending._sum.amount ?? 0)} hint="Waiting for Stripe setup or manual payout" />
+        <StatCard label="Paid out" value={formatMoney(paid._sum.amount ?? 0)} hint={auto ? "Transferred to your Stripe account" : "Transferred to your bank"} />
+        <StatCard label="Pending" value={formatMoney(pending._sum.amount ?? 0)} hint={auto ? "Waiting for Stripe setup or manual payout" : "The admin will transfer these soon"} />
         <StatCard label="Failed" value={formatMoney(failed._sum.amount ?? 0)} hint="Our team will retry these" />
       </div>
 
